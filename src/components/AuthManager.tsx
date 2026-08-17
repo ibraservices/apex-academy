@@ -39,7 +39,7 @@ export function AuthManager({ onLoginSuccess, onBackToHome }: AuthManagerProps) 
           // جلب ملف البروفايل
           const { data: profile, error: profileError } = await supabase
             .from('profiles')
-            .select('*, association:associations(name, status)')
+            .select('*, association:associations(name, status, trial_ends_at)')
             .eq('id', data.user.id)
             .maybeSingle();
 
