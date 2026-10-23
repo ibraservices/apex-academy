@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Search, Edit2, Trash2, X, Users, User, Phone, Sparkles, AlertTriangle, Printer, MessageCircle, Wallet, FileText, DollarSign } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Users, User, Phone, Sparkles, AlertTriangle, Printer, MessageCircle, Wallet, FileText, DollarSign, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { type Student, type Group, type Lesson, type Enrollment, type Invoice, type InvoiceItem, type AcademicLevel, type Teacher } from '../lib/db';
 
 interface StudentsManagerProps {
@@ -54,6 +54,18 @@ export const StudentsManager = ({
   const [directStartDate, setDirectStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [directPaymentStatus, setDirectPaymentStatus] = useState<'paid' | 'partial' | 'unpaid'>('paid');
   const [directPaidAmount, setDirectPaidAmount] = useState<number>(150);
+
+    // حالات تجديد الاشتراك السريع
+  const [isRenewModalOpen, setIsRenewModalOpen] = useState(false);
+  const [renewEnrollment, setRenewEnrollment] = useState<Enrollment | null>(null);
+  const [renewStudent, setRenewStudent] = useState<Student | null>(null);
+  const [renewStartDate, setRenewStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [renewEndDate, setRenewEndDate] = useState('');
+  const [renewPrice, setRenewPrice] = useState(150);
+  const [renewPaymentStatus, setRenewPaymentStatus] = useState<'paid' | 'partial' | 'unpaid'>('paid');
+  const [renewPaidAmount, setRenewPaidAmount] = useState<number>(150);
+  const [renewNotes, setRenewNotes] = useState<string>('');
+  const [isRenewing, setIsRenewing] = useState<boolean>(false);
 
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [enrollStudentId, setEnrollStudentId] = useState<string | null>(null);
@@ -264,6 +276,93 @@ export const StudentsManager = ({
   const handleCloseStudentModal = () => {
     setIsStudentModalOpen(false);
     setCurrentStudent(null);
+  };
+
+    const handleOpenRenewModal = (enrollment: Enrollment, student: Student) => {
+    setRenewEnrollment(enrollment);
+    setRenewStudent(student);
+
+    const prevEndDate = enrollment.end_date;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const endD = new Date(prevEndDate);
+
+    let suggestedStartDate = prevEndDate;
+    const diffDays = Math.round((now.getTime() - endD.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays > 5) {
+      suggestedStartDate = now.toISOString().split('T')[0];
+    }
+
+    setRenewStartDate(suggestedStartDate);
+    setRenewEndDate(calculateEndDate(suggestedStartDate));
+    setRenewPrice(enrollment.price || 150);
+    setRenewPaymentStatus('paid');
+    setRenewPaidAmount(enrollment.price || 150);
+    setRenewNotes('');
+    setIsRenewModalOpen(true);
+  };
+
+  const handleCloseRenewModal = () => {
+    setIsRenewModalOpen(false);
+    setRenewEnrollment(null);
+    setRenewStudent(null);
+    setIsRenewing(false);
+  };
+
+  const handleSubmitRenewal = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!renewEnrollment || !renewStudent || !renewStartDate || !renewEndDate) return;
+
+    setIsRenewing(true);
+    try {
+      const pAmount = renewPaymentStatus === 'paid' ? Number(renewPrice) : (renewPaymentStatus === 'unpaid' ? 0 : Number(renewPaidAmount));
+
+      const updatedEnrollment: Enrollment = {
+        ...renewEnrollment,
+        start_date: renewStartDate,
+        end_date: renewEndDate,
+        price: Number(renewPrice),
+        paid_amount: pAmount,
+        payment_status: renewPaymentStatus,
+        notes: renewNotes || renewEnrollment.notes || ''
+      };
+
+      await onSaveEnrollment(updatedEnrollment);
+
+      const group = groups.find(g => g.id === renewEnrollment.group_id);
+      const lesson = lessons.find(l => l.id === renewEnrollment.lesson_id);
+      const desc = `تجديد اشتراك مادة ${lesson?.name || 'مادة دراسية'} - فوج ${group?.name || 'فوج دراسي'} (${renewStartDate} إلى ${renewEndDate})`;
+
+      const savedInvoice = await onSaveInvoice({
+        student_id: renewStudent.id,
+        total_amount: Number(renewPrice),
+        paid_amount: pAmount,
+        payment_status: renewPaymentStatus,
+        invoice_date: renewStartDate,
+        due_date: renewEndDate
+      });
+
+      if (savedInvoice) {
+        await onSaveInvoiceItem({
+          invoice_id: savedInvoice.id,
+          enrollment_id: renewEnrollment.id,
+          description: desc,
+          amount: Number(renewPrice)
+        });
+
+        setActiveReceiptInvoice({
+          ...savedInvoice,
+          total_amount: Number(renewPrice),
+          paid_amount: pAmount
+        });
+      }
+
+      handleCloseRenewModal();
+    } catch (err: any) {
+      alert('حدث خطأ أثناء تجديد الاشتراك: ' + (err.message || ''));
+    } finally {
+      setIsRenewing(false);
+    }
   };
 
   const handleOpenEnrollModal = (studentId: string) => {
@@ -794,6 +893,26 @@ export const StudentsManager = ({
                                         );
                                       }
                                     })()}
+                                                                        <button 
+                                      className="btn-icon-only" 
+                                      style={{ 
+                                        padding: '2px 7px', 
+                                        color: '#0284c7', 
+                                        backgroundColor: '#f0f9ff',
+                                        border: '1px solid #bae6fd',
+                                        borderRadius: '6px',
+                                        display: 'inline-flex', 
+                                        alignItems: 'center', 
+                                        gap: '4px',
+                                        fontSize: '0.75rem',
+                                        fontWeight: 800
+                                      }} 
+                                      title="تجديد الاشتراك لشهر جديد" 
+                                      onClick={() => handleOpenRenewModal(e, student)}
+                                    >
+                                      <RotateCcw size={12} />
+                                      <span>تجديد</span>
+                                    </button>
                                     <button 
                                       className="btn-icon-only" 
                                       style={{ padding: '3px', color: 'var(--primary-blue)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} 
@@ -1485,6 +1604,157 @@ export const StudentsManager = ({
           </div>
         </div>
       )}
+      
+      {/* نافذة تجديد الاشتراك السريع */}
+      {isRenewModalOpen && renewEnrollment && renewStudent && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '540px', width: '95%' }}>
+            <div className="modal-header">
+              <div>
+                <h3 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <RotateCcw size={20} style={{ color: 'var(--primary-green)' }} />
+                  تجديد الاشتراك لشهر جديد
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  التلميذ(ة): <strong>{renewStudent.name}</strong>
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={handleCloseRenewModal}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitRenewal}>
+              <div className="modal-body">
+                {/* بطاقة معلومات الفوج الحالية */}
+                <div style={{ backgroundColor: '#f8fafc', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', marginBottom: '16px', fontSize: '0.85rem' }}>
+                  {(() => {
+                    const grp = groups.find(g => g.id === renewEnrollment.group_id);
+                    const lsn = lessons.find(l => l.id === renewEnrollment.lesson_id);
+                    const tch = teachers.find(t => t.id === grp?.teacher_id);
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div><strong>المادة:</strong> {lsn?.name || ''} ({grp?.name || ''})</div>
+                        <div><strong>الأستاذ:</strong> {tch?.name || 'غير محدد'}</div>
+                        <div style={{ color: '#64748b', fontSize: '0.8rem' }}>
+                          نهاية الاشتراك السابق: <span style={{ fontWeight: 700, color: '#dc2626' }}>{renewEnrollment.end_date}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="form-grid two-cols">
+                  <div className="form-group">
+                    <label className="form-label">تاريخ بداية الشهر الجديد *</label>
+                    <input 
+                      type="date" 
+                      className="form-input" 
+                      required 
+                      value={renewStartDate}
+                      onChange={(e) => {
+                        setRenewStartDate(e.target.value);
+                        setRenewEndDate(calculateEndDate(e.target.value));
+                      }}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">تاريخ نهاية الشهر الجديد *</label>
+                    <input 
+                      type="date" 
+                      className="form-input" 
+                      required 
+                      value={renewEndDate}
+                      onChange={(e) => setRenewEndDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid two-cols">
+                  <div className="form-group">
+                    <label className="form-label">مبلغ الاشتراك (د.م.) *</label>
+                    <input 
+                      type="number" 
+                      className="form-input" 
+                      required 
+                      min="0"
+                      value={renewPrice}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setRenewPrice(val);
+                        if (renewPaymentStatus === 'paid') setRenewPaidAmount(val);
+                      }}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">حالة الأداء المالي *</label>
+                    <select 
+                      className="form-input"
+                      value={renewPaymentStatus}
+                      onChange={(e) => {
+                        const st = e.target.value as any;
+                        setRenewPaymentStatus(st);
+                        if (st === 'paid') setRenewPaidAmount(renewPrice);
+                        else if (st === 'unpaid') setRenewPaidAmount(0);
+                      }}
+                    >
+                      <option value="paid">خالص بالكامل (مدفوع)</option>
+                      <option value="partial">مدفوع جزئياً</option>
+                      <option value="unpaid">غير مدفوع (آجل)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {renewPaymentStatus === 'partial' && (
+                  <div className="form-group">
+                    <label className="form-label">المبلغ المقبوض حالياً (د.م.) *</label>
+                    <input 
+                      type="number" 
+                      className="form-input" 
+                      min="0" 
+                      max={renewPrice}
+                      value={renewPaidAmount}
+                      onChange={(e) => setRenewPaidAmount(Number(e.target.value))}
+                    />
+                    <span style={{ fontSize: '0.75rem', color: '#ea580c', marginTop: '4px', display: 'block' }}>
+                      المتبقي في ذمة التلميذ: {renewPrice - renewPaidAmount} د.م.
+                    </span>
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">ملاحظات التجديد (اختياري)</label>
+                  <input 
+                    type="text" 
+                    className="form-input" 
+                    placeholder="مثال: تم الأداء نقداً لشهر جديد"
+                    value={renewNotes}
+                    onChange={(e) => setRenewNotes(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <button type="button" className="btn btn-outline" onClick={handleCloseRenewModal}>
+                  إلغاء
+                </button>
+                
+                <button 
+                  type="submit" 
+                  className="btn btn-primary"
+                  disabled={isRenewing}
+                >
+                  <CheckCircle2 size={16} style={{ marginLeft: '4px' }} />
+                  {isRenewing ? 'جاري التجديد...' : 'تأكيد التجديد وتوليد الوصل 🖨️'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* نافذة استعراض وطباعة سند القبض المجمع للفاتورة */}
       {activeReceiptInvoice && (() => {
         const student = students.find(s => s.id === activeReceiptInvoice.student_id);
