@@ -3,7 +3,8 @@ import {
   BookOpen, 
   GraduationCap, 
   Layers, 
-  Users, 
+  Users,
+  UserCheck, 
   LayoutDashboard, 
   Sparkles,
   RefreshCw,
@@ -65,6 +66,7 @@ import { AuthManager } from './components/AuthManager';
 import { SuperAdminPanel } from './components/SuperAdminPanel';
 import { LandingPage } from './components/LandingPage';
 import { LevelsManager } from './components/LevelsManager';
+import { AttendanceManager } from './components/AttendanceManager';
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -416,6 +418,18 @@ export default function App() {
             onSaveInvoiceItem={handleSaveInvoiceItem}
           />
         );
+            case 'attendance':
+        return (
+          <AttendanceManager 
+            groups={groups}
+            teachers={teachers}
+            lessons={lessons}
+            enrollments={enrollments}
+            students={students}
+            academicLevels={academicLevels}
+            associationName={profile?.association?.name}
+          />
+        );
       case 'levels':
         return (
           <LevelsManager 
@@ -582,6 +596,15 @@ export default function App() {
               >
                 <Users size={20} />
                 <span>إدارة التلاميذ</span>
+              </button>
+            </li>
+            <li>
+              <button 
+                className={`sidebar-item-btn ${view === 'attendance' ? 'active' : ''}`}
+                onClick={() => setView('attendance')}
+              >
+                <UserCheck size={20} />
+                <span>تسجيل الغياب والحضور</span>
               </button>
             </li>
             <li>

@@ -1,4 +1,5 @@
-import { Users, GraduationCap, Layers, DollarSign, BookOpen, Activity, Sparkles, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Users,
+  UserCheck, GraduationCap, Layers, DollarSign, BookOpen, Activity, Sparkles, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { type Lesson, type Teacher, type Group, type Student, type Enrollment, type Expense, type AcademicLevel, calculateTeacherSalary } from '../lib/db';
 
@@ -101,9 +102,19 @@ export const Dashboard = ({
           <h2>لوحة التحكم</h2>
           <p>نظرة عامة على إحصائيات وأنشطة المركز التعليمي</p>
         </div>
-        <div className="badge badge-green" style={{ padding: '8px 16px', fontSize: '0.9rem' }}>
-          <Activity size={16} style={{ marginLeft: '6px' }} />
-          الوضع التجريبي نشط
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <button 
+            className="btn btn-primary"
+            onClick={() => setView('attendance')}
+            style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+          >
+            <UserCheck size={18} style={{ marginLeft: '6px' }} />
+            تسجيل غياب اليوم
+          </button>
+          <div className="badge badge-green" style={{ padding: '8px 16px', fontSize: '0.9rem' }}>
+            <Activity size={16} style={{ marginLeft: '6px' }} />
+            الوضع التجريبي نشط
+          </div>
         </div>
       </div>
 

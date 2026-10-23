@@ -116,6 +116,18 @@ export interface InvoiceItem {
   created_at?: string;
 }
 
+
+export interface AttendanceRecord {
+  id: string;
+  student_id: string;
+  group_id: string;
+  session_date: string; // صيغة YYYY-MM-DD
+  status: 'present' | 'absent' | 'late'; // حاضر | غائب | متأخر
+  notes?: string;
+  association_id?: string;
+  created_at?: string;
+}
+
 export interface Expense {
   id: string;
   title: string;
@@ -178,17 +190,29 @@ const defaultGroups: Group[] = [
 ];
 
 const defaultStudents: Student[] = [
-  { id: 'student-1', name: 'ياسين خالد', age: 16, birth_date: '2010-03-12', gender: 'male', parent_name: 'خالد محمود', parent_phone: '0611223344', academic_level: 'ثانوي', registration_date: '2026-06-01', association_id: 'assoc-1' },
-  { id: 'student-2', name: 'فاطمة الزهراء محمد', age: 14, birth_date: '2012-08-25', gender: 'female', parent_name: 'محمد علي', parent_phone: '0655667788', academic_level: 'متوسط', registration_date: '2026-06-05', association_id: 'assoc-1' },
-  { id: 'student-3', name: 'أنس أحمد', age: 15, birth_date: '2011-01-05', gender: 'male', parent_name: 'أحمد حسن', parent_phone: '0677889900', academic_level: 'متوسط', registration_date: '2026-06-01', association_id: 'assoc-1' },
-  { id: 'student-4', name: 'سارة يحيى', age: 17, birth_date: '2009-05-18', gender: 'female', parent_name: 'يحيى سعيد', parent_phone: '0688990011', academic_level: 'ثانوي', registration_date: '2026-06-07', association_id: 'assoc-1' }
+  { id: 'student-1', name: 'ياسمين', age: 16, birth_date: '2010-03-12', gender: 'female', parent_name: 'فرح', parent_phone: '050505050', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-2', name: 'حمزة المنصوري', age: 16, birth_date: '2010-04-15', gender: 'male', parent_name: 'عمر المنصوري', parent_phone: '0661234567', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-3', name: 'زينب العلمي', age: 15, birth_date: '2011-02-20', gender: 'female', parent_name: 'كريم العلمي', parent_phone: '0662345678', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-4', name: 'مهدي الإدريسي', age: 16, birth_date: '2010-07-11', gender: 'male', parent_name: 'رشيد الإدريسي', parent_phone: '0663456789', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-5', name: 'آية بنجلون', age: 15, birth_date: '2011-09-05', gender: 'female', parent_name: 'حسن بنجلون', parent_phone: '0664567890', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-6', name: 'ريان الفاسي', age: 16, birth_date: '2010-11-23', gender: 'male', parent_name: 'طارق الفاسي', parent_phone: '0665678901', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-7', name: 'ملاك السوسي', age: 15, birth_date: '2011-03-30', gender: 'female', parent_name: 'عزيز السوسي', parent_phone: '0666789012', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-8', name: 'يوسف الطاهري', age: 16, birth_date: '2010-06-18', gender: 'male', parent_name: 'عبد الله الطاهري', parent_phone: '0667890123', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-9', name: 'مريم الحسني', age: 15, birth_date: '2011-08-14', gender: 'female', parent_name: 'سعيد الحسني', parent_phone: '0668901234', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' },
+  { id: 'student-10', name: 'أنس العمراني', age: 16, birth_date: '2010-12-09', gender: 'male', parent_name: 'محمد العمراني', parent_phone: '0669012345', academic_level: 'level-3', specialization: 'علمي', registration_date: '2026-06-01', association_id: 'assoc-1' }
 ];
 
 const defaultEnrollments: Enrollment[] = [
-  { id: 'enrollment-1', student_id: 'student-1', group_id: 'group-1', lesson_id: 'lesson-1', price: 300, start_date: '2026-06-01', end_date: '2026-07-01', payment_status: 'paid', paid_amount: 300, notes: 'مستواه ممتاز في الجبر، يحتاج للتركيز على الهندسة والتمارين التطبيقية.', association_id: 'assoc-1' },
-  { id: 'enrollment-2', student_id: 'student-2', group_id: 'group-2', lesson_id: 'lesson-2', price: 400, start_date: '2026-06-05', end_date: '2026-07-05', payment_status: 'partial', paid_amount: 250, notes: 'تفاعل ممتاز في المحادثة، النطق يتحسن بشكل ملحوظ والمشاركة نشطة.', association_id: 'assoc-1' },
-  { id: 'enrollment-3', student_id: 'student-3', group_id: 'group-1', lesson_id: 'lesson-1', price: 300, start_date: '2026-06-01', end_date: '2026-07-01', payment_status: 'unpaid', paid_amount: 0, notes: 'يحتاج لجهد إضافي في المعادلات من الدرجة الثانية وحل المسائل المنهجية.', association_id: 'assoc-1' },
-  { id: 'enrollment-4', student_id: 'student-4', group_id: 'group-2', lesson_id: 'lesson-2', price: 400, start_date: '2026-06-07', end_date: '2026-07-07', payment_status: 'paid', paid_amount: 400, notes: 'تلميذة مجتهدة جداً، تلتزم بكافة الواجبات الصفية وتشارك بذكاء.', association_id: 'assoc-1' }
+  { id: 'enrollment-1', student_id: 'student-1', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-2', student_id: 'student-2', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-3', student_id: 'student-3', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذة منتظمة بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-4', student_id: 'student-4', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-5', student_id: 'student-5', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذة منتظمة بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-6', student_id: 'student-6', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-7', student_id: 'student-7', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذة منتظمة بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-8', student_id: 'student-8', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-9', student_id: 'student-9', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذة منتظمة بالفوج.', association_id: 'assoc-1' },
+  { id: 'enrollment-10', student_id: 'student-10', group_id: 'group-1', lesson_id: 'lesson-1', price: 200, start_date: '2026-09-01', end_date: '2026-10-01', payment_status: 'paid', paid_amount: 200, notes: 'تلميذ منتظم بالفوج.', association_id: 'assoc-1' }
 ];
 
 const defaultInvoices: Invoice[] = [
@@ -253,6 +277,9 @@ const initLocalStorage = () => {
   }
   if (!localStorage.getItem('quran_expenses')) {
     localStorage.setItem('quran_expenses', JSON.stringify(defaultExpenses));
+  }
+    if (!localStorage.getItem('quran_attendance')) {
+    localStorage.setItem('quran_attendance', JSON.stringify([]));
   }
   if (!localStorage.getItem('quran_academic_levels')) {
     localStorage.setItem('quran_academic_levels', JSON.stringify(defaultAcademicLevels));
@@ -1120,3 +1147,119 @@ export async function initializeDefaultData(associationId: string): Promise<void
   }
 }
 
+
+
+// ==========================================
+// وظائف الحضور والغياب (Attendance CRUD)
+// ==========================================
+export async function getAttendance(groupId?: string, sessionDate?: string): Promise<AttendanceRecord[]> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      let query = supabase.from('attendance').select('*').order('created_at', { ascending: false });
+      if (groupId) query = query.eq('group_id', groupId);
+      if (sessionDate) query = query.eq('session_date', sessionDate);
+      const { data, error } = await query;
+      if (error) {
+        console.warn('Supabase attendance query warning, falling back to local storage:', error.message);
+        return getLocalAttendance(groupId, sessionDate);
+      }
+      return data || [];
+    } catch (e) {
+      console.warn('Supabase attendance exception, falling back to local storage:', e);
+      return getLocalAttendance(groupId, sessionDate);
+    }
+  } else {
+    return getLocalAttendance(groupId, sessionDate);
+  }
+}
+
+function getLocalAttendance(groupId?: string, sessionDate?: string): AttendanceRecord[] {
+  const assocId = getProfileAssociationId();
+  const role = getProfileRole();
+  let all = getLocalData<AttendanceRecord>('quran_attendance');
+  if (role !== 'super_admin' && assocId) {
+    all = all.filter(a => a.association_id === assocId);
+  }
+  if (groupId) {
+    all = all.filter(a => a.group_id === groupId);
+  }
+  if (sessionDate) {
+    all = all.filter(a => a.session_date === sessionDate);
+  }
+  return all;
+}
+
+export async function saveAttendanceBatch(records: (Omit<AttendanceRecord, 'id'> & { id?: string, association_id?: string })[]): Promise<void> {
+  const assocId = getProfileAssociationId() || '';
+  const preparedRecords = records.map(r => ({
+    ...r,
+    association_id: r.association_id || assocId
+  }));
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase.from('attendance').upsert(
+        preparedRecords.map(r => ({
+          ...(r.id ? { id: r.id } : {}),
+          student_id: r.student_id,
+          group_id: r.group_id,
+          session_date: r.session_date,
+          status: r.status,
+          notes: r.notes || '',
+          association_id: r.association_id
+        })),
+        { onConflict: 'student_id,group_id,session_date' }
+      );
+      if (error) {
+        console.warn('Supabase attendance upsert warning, saving locally:', error.message);
+        saveLocalAttendanceBatch(preparedRecords);
+      }
+    } catch (e) {
+      console.warn('Supabase attendance exception, saving locally:', e);
+      saveLocalAttendanceBatch(preparedRecords);
+    }
+  } else {
+    saveLocalAttendanceBatch(preparedRecords);
+  }
+}
+
+function saveLocalAttendanceBatch(records: (Omit<AttendanceRecord, 'id'> & { id?: string, association_id?: string })[]) {
+  const all = getLocalData<AttendanceRecord>('quran_attendance');
+  const now = new Date().toISOString();
+  
+  for (const record of records) {
+    const existingIndex = all.findIndex(
+      a => a.student_id === record.student_id && 
+           a.group_id === record.group_id && 
+           a.session_date === record.session_date
+    );
+
+    if (existingIndex >= 0) {
+      all[existingIndex] = {
+        ...all[existingIndex],
+        status: record.status,
+        notes: record.notes || '',
+        updated_at: now
+      } as any;
+    } else {
+      all.push({
+        ...record,
+        id: record.id || 'att-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8),
+        created_at: now
+      } as AttendanceRecord);
+    }
+  }
+  setLocalData('quran_attendance', all);
+}
+
+export async function deleteAttendanceSession(groupId: string, sessionDate: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('attendance').delete().eq('group_id', groupId).eq('session_date', sessionDate);
+    } catch (e) {
+      console.warn('Supabase attendance session delete error:', e);
+    }
+  }
+  const all = getLocalData<AttendanceRecord>('quran_attendance');
+  setLocalData('quran_attendance', all.filter(a => !(a.group_id === groupId && a.session_date === sessionDate)));
+}

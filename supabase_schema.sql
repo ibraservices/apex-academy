@@ -552,3 +552,26 @@ SELECT
 FROM auth.users
 WHERE email = 'admin@apex-academy.com'
 ON CONFLICT (id) DO UPDATE SET role = 'super_admin';
+
+
+-- ==========================================================
+-- 10. جدول تسجيل الحضور والغياب (attendance)
+-- ==========================================================
+CREATE TABLE IF NOT EXISTS public.attendance (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id UUID REFERENCES public.students(id) ON DELETE CASCADE,
+    group_id UUID REFERENCES public.groups(id) ON DELETE CASCADE,
+    session_date DATE NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('present', 'absent', 'late')),
+    notes TEXT DEFAULT '',
+    association_id UUID REFERENCES public.associations(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_attendance_session UNIQUE (student_id, group_id, session_date)
+);
+
+ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "attendance_super_admin" ON public.attendance FOR ALL USING (public.get_user_role() = 'super_admin');
+CREATE POLICY "attendance_association_admin" ON public.attendance FOR ALL 
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
