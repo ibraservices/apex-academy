@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Search, Edit2, Trash2, X, GraduationCap, Phone, Users, DollarSign, Printer, Layers } from 'lucide-react';
-import { type Teacher, type Group, type Enrollment, type Student, countTeacherStudents, calculateTeacherSalary } from '../lib/db';
+import { type Teacher, type Group, type Lesson, type Enrollment, type Student, countTeacherStudents, calculateTeacherSalary } from '../lib/db';
 
 interface TeachersManagerProps {
   teachers: Teacher[];
   groups: Group[];
+  lessons: Lesson[];
   enrollments: Enrollment[];
   students: Student[];
   onSave: (teacher: Omit<Teacher, 'id'> & { id?: string }) => Promise<void>;
@@ -14,6 +15,7 @@ interface TeachersManagerProps {
 export const TeachersManager = ({
   teachers,
   groups,
+  lessons,
   enrollments,
   students,
   onSave,
@@ -378,13 +380,23 @@ export const TeachersManager = ({
 
           const teacherGroups = groups.filter(g => g.teacher_id === teacher.id);
           const teacherGroupIds = teacherGroups.map(g => g.id);
-          const teacherEnrollments = activeEnrollments.filter(e => teacherGroupIds.includes(e.group_id));
+          const teacherEnrollments = activeEnrollments
+            .filter(e => teacherGroupIds.includes(e.group_id))
+            .sort((a, b) => {
+              const groupA = groups.find(g => g.id === a.group_id)?.name || '';
+              const groupB = groups.find(g => g.id === b.group_id)?.name || '';
+              const groupCmp = groupA.localeCompare(groupB, 'ar');
+              if (groupCmp !== 0) return groupCmp;
+              const studentA = students.find(s => s.id === a.student_id)?.name || '';
+              const studentB = students.find(s => s.id === b.student_id)?.name || '';
+              return studentA.localeCompare(studentB, 'ar');
+            });
           const calculatedSalary = calculateTeacherSalary(teacher, activeEnrollments, groups);
           const totalStudents = countTeacherStudents(teacher, activeEnrollments, groups);
 
           return (
             <div className="modal-overlay printable-invoice-wrapper">
-              <div className="modal-content" style={{ maxWidth: '750px', width: '90%' }}>
+              <div className="modal-content" style={{ maxWidth: '850px', width: '92%' }}>
                 <div className="modal-header">
                   <h3 className="modal-title">كشف حساب أجر الأستاذ</h3>
                   <button className="modal-close-btn" onClick={() => setPrintTeacherId(null)}>
@@ -457,7 +469,8 @@ export const TeachersManager = ({
                             <tr>
                               <th>#</th>
                               <th>اسم التلميذ(ة)</th>
-                              <th>الفوج / المادة</th>
+                              <th>المادة</th>
+                              <th>الفوج</th>
                               <th>تاريخ بدء الاشتراك</th>
                               <th>ثمن الاشتراك المؤدى</th>
                             </tr>
@@ -465,11 +478,13 @@ export const TeachersManager = ({
                           <tbody>
                             {teacherEnrollments.map((e, index) => {
                               const group = groups.find(g => g.id === e.group_id);
+                              const lesson = lessons.find(l => l.id === (e.lesson_id || group?.lesson_id));
                               const student = students.find(s => s.id === e.student_id);
                               return (
                                 <tr key={e.id}>
                                   <td>{index + 1}</td>
                                   <td style={{ fontWeight: 'bold' }}>{student?.name || 'تلميذ محذوف'}</td>
+                                  <td>{lesson?.name || 'مادة محذوفة'}</td>
                                   <td>{group?.name || 'فوج محذوف'}</td>
                                   <td>{e.start_date}</td>
                                   <td>{e.price} د.م.</td>
@@ -478,7 +493,7 @@ export const TeachersManager = ({
                             })}
                             {teacherEnrollments.length === 0 && (
                               <tr>
-                                <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '20px' }}>
+                                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '20px' }}>
                                   لا يوجد تلاميذ مسجلون باشتراكات نشطة حالياً مع هذا الأستاذ.
                                 </td>
                               </tr>

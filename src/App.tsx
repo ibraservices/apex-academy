@@ -379,6 +379,7 @@ export default function App() {
           <TeachersManager 
             teachers={teachers}
             groups={groups}
+            lessons={lessons}
             enrollments={enrollments}
             students={students}
             onSave={handleSaveTeacher}
