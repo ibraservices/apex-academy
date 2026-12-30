@@ -689,23 +689,12 @@ export const GroupsManager = ({
                   </div>
 
                   <div className="printable-attendance">
-                    <div className="attendance-print-header" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid var(--primary-green)', paddingBottom: '16px', marginBottom: '24px' }}>
-                      <div>
-                        <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--primary-green-dark)' }}>مركز أيبكس للدعم الدراسي</h2>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>للدعم الدراسي وتعليم اللغات</p>
-                      </div>
-                      <div style={{ textAlign: 'left' }}>
-                        <span className="badge badge-green" style={{ fontSize: '0.95rem', padding: '6px 12px' }}>ورقة الحضور والغياب الشهرية</span>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '6px' }}>تاريخ الطباعة: {new Date().toLocaleDateString('ar-EG')}</p>
-                      </div>
-                    </div>
-
                     <div className="attendance-print-info" style={{ 
                       display: 'flex', 
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       gap: '12px', 
-                      marginBottom: '15px', 
+                      marginBottom: '12px', 
                       backgroundColor: '#f8fafc', 
                       padding: '10px 15px', 
                       borderRadius: '6px', 

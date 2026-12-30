@@ -848,7 +848,7 @@ export const AttendanceManager = ({
 
       {/* نافذة معاينة وطباعة تقرير حضور الحصة */}
       {printDate && (
-        <div className="modal-overlay">
+        <div className="modal-overlay printable-attendance-wrapper">
           <div className="modal-content" style={{ maxWidth: '850px', width: '95%' }}>
             <div className="modal-header no-print">
               <h3 className="modal-title">معاينة تقرير الحضور والغياب للطباعة</h3>
@@ -857,20 +857,9 @@ export const AttendanceManager = ({
 
             <div className="modal-body">
               <div className="printable-attendance" style={{ padding: '10px' }}>
-                {/* رأس الوثيقة المطبوعة */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid var(--primary-green)', paddingBottom: '16px', marginBottom: '20px' }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--primary-green-dark)' }}>{associationName}</h2>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>تقرير الحضور والغياب اليومي للحصة</p>
-                  </div>
-                  <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-dark)' }}>تاريخ الحصة: {printDate}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>تاريخ الطباعة: {new Date().toLocaleDateString('ar-EG')}</div>
-                  </div>
-                </div>
-
-                {/* بيانات الفوج والأستاذ */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', backgroundColor: '#f8fafc', padding: '12px 16px', borderRadius: '8px', border: '1px solid var(--border-color)', marginBottom: '20px', fontSize: '0.85rem' }}>
+                {/* بيانات الفوج والأستاذ وتاريخ الحصة */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', backgroundColor: '#f8fafc', padding: '12px 16px', borderRadius: '8px', border: '1px solid var(--border-color)', marginBottom: '16px', fontSize: '0.85rem' }}>
+                  <div><strong>تاريخ الحصة:</strong> {printDate}</div>
                   <div><strong>الفوج:</strong> {currentGroup?.name}</div>
                   <div><strong>المادة:</strong> {currentLesson?.name}</div>
                   <div><strong>الأستاذ:</strong> {currentTeacher?.name}</div>
