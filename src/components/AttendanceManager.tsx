@@ -857,6 +857,20 @@ export const AttendanceManager = ({
 
             <div className="modal-body">
               <div className="printable-attendance" style={{ padding: '10px' }}>
+                {currentGroup?.schedule && (
+                  <div className="attendance-print-schedule" style={{
+                    textAlign: 'center',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                    color: 'var(--text-dark)',
+                    padding: '6px 12px',
+                    marginBottom: '8px',
+                    borderBottom: '2px solid var(--primary-green)'
+                  }}>
+                    <strong>توقيت الحصص:</strong> {currentGroup.schedule}
+                  </div>
+                )}
+
                 {/* بيانات الفوج والأستاذ وتاريخ الحصة */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', backgroundColor: '#f8fafc', padding: '12px 16px', borderRadius: '8px', border: '1px solid var(--border-color)', marginBottom: '16px', fontSize: '0.85rem' }}>
                   <div><strong>تاريخ الحصة:</strong> {printDate}</div>

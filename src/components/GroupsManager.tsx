@@ -689,6 +689,20 @@ export const GroupsManager = ({
                   </div>
 
                   <div className="printable-attendance">
+                    {group.schedule && (
+                      <div className="attendance-print-schedule" style={{
+                        textAlign: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.88rem',
+                        color: 'var(--text-dark)',
+                        padding: '6px 12px',
+                        marginBottom: '8px',
+                        borderBottom: '2px solid var(--primary-green)'
+                      }}>
+                        <strong>توقيت الحصص:</strong> {group.schedule}
+                      </div>
+                    )}
+
                     <div className="attendance-print-info" style={{ 
                       display: 'flex', 
                       justifyContent: 'space-between',
