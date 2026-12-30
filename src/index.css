@@ -880,12 +880,54 @@ button, input, select, textarea {
 }
 
 /* أنماط وسائط الطباعة لطباعة كشف الأجور */
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
 @media print {
   body {
     background-color: #ffffff;
     color: #000000;
     margin: 0;
     padding: 0;
+  }
+
+  .printable-attendance .attendance-print-info {
+    padding: 6px 10px !important;
+    margin-bottom: 8px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .printable-attendance .attendance-table-container {
+    overflow: visible !important;
+    margin-top: 6px !important;
+  }
+
+  .printable-attendance .attendance-print-table {
+    margin-bottom: 10px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .printable-attendance .attendance-print-table th,
+  .printable-attendance .attendance-print-table td {
+    padding: 3px 6px !important;
+    height: 26px !important;
+    line-height: 1.2 !important;
+  }
+
+  .printable-attendance .attendance-print-table .attendance-checkbox-box {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  .printable-attendance .attendance-print-table .date-input-box {
+    height: 15px !important;
+  }
+
+  .printable-attendance .attendance-print-notes {
+    margin-top: 8px !important;
+    font-size: 0.75rem !important;
   }
 
   .print-only {
