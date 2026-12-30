@@ -460,46 +460,162 @@ export const TeachersManager = ({
 
                     {showPrintDetails && (
                       <>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 800, marginBottom: '10px', color: 'var(--text-dark)', borderRight: '3px solid var(--primary-green)', paddingRight: '8px' }}>
-                          تفاصيل التلاميذ والاشتراكات المؤداة
+                        <h4 style={{ fontSize: '0.95rem', fontWeight: 800, marginBottom: '14px', color: 'var(--text-dark)', borderRight: '3px solid var(--primary-green)', paddingRight: '8px' }}>
+                          تفاصيل التلاميذ والاشتراكات المؤداة (مجمعة حسب الفوج)
                         </h4>
-                        
-                        <table className="invoice-table">
-                          <thead>
-                            <tr>
-                              <th>#</th>
-                              <th>اسم التلميذ(ة)</th>
-                              <th>المادة</th>
-                              <th>الفوج</th>
-                              <th>تاريخ بدء الاشتراك</th>
-                              <th>ثمن الاشتراك المؤدى</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {teacherEnrollments.map((e, index) => {
-                              const group = groups.find(g => g.id === e.group_id);
-                              const lesson = lessons.find(l => l.id === (e.lesson_id || group?.lesson_id));
-                              const student = students.find(s => s.id === e.student_id);
-                              return (
-                                <tr key={e.id}>
-                                  <td>{index + 1}</td>
-                                  <td style={{ fontWeight: 'bold' }}>{student?.name || 'تلميذ محذوف'}</td>
-                                  <td>{lesson?.name || 'مادة محذوفة'}</td>
-                                  <td>{group?.name || 'فوج محذوف'}</td>
-                                  <td>{e.start_date}</td>
-                                  <td>{e.price} د.م.</td>
-                                </tr>
-                              );
-                            })}
-                            {teacherEnrollments.length === 0 && (
-                              <tr>
-                                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '20px' }}>
-                                  لا يوجد تلاميذ مسجلون باشتراكات نشطة حالياً مع هذا الأستاذ.
-                                </td>
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
+
+                        {(() => {
+                          if (teacherEnrollments.length === 0) {
+                            return (
+                              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px', border: '1px solid #e2e8f0', borderRadius: '10px', marginBottom: '24px' }}>
+                                لا يوجد تلاميذ مسجلون باشتراكات نشطة حالياً مع هذا الأستاذ.
+                              </div>
+                            );
+                          }
+
+                          const groupPalette = [
+                            { bg: '#eef2ff', headerBg: '#e0e7ff', border: '#c7d2fe', accent: '#4f46e5', text: '#3730a3' },
+                            { bg: '#ecfdf5', headerBg: '#d1fae5', border: '#a7f3d0', accent: '#059669', text: '#065f46' },
+                            { bg: '#f0f9ff', headerBg: '#e0f2fe', border: '#bae6fd', accent: '#0284c7', text: '#075985' },
+                            { bg: '#fffbeb', headerBg: '#fef3c7', border: '#fde68a', accent: '#d97706', text: '#92400e' },
+                            { bg: '#f5f3ff', headerBg: '#ede9fe', border: '#ddd6fe', accent: '#7c3aed', text: '#5b21b6' },
+                            { bg: '#fff1f2', headerBg: '#ffe4e6', border: '#fecdd3', accent: '#e11d48', text: '#9f1239' }
+                          ];
+
+                          const groupedMap = new Map<string, typeof teacherEnrollments>();
+                          teacherEnrollments.forEach(e => {
+                            const key = e.group_id || 'unknown';
+                            const list = groupedMap.get(key) || [];
+                            list.push(e);
+                            groupedMap.set(key, list);
+                          });
+
+                          const groupedEntries = Array.from(groupedMap.entries()).sort(([idA], [idB]) => {
+                            const nameA = groups.find(g => g.id === idA)?.name || '';
+                            const nameB = groups.find(g => g.id === idB)?.name || '';
+                            return nameA.localeCompare(nameB, 'ar');
+                          });
+
+                          return groupedEntries.map(([groupId, items], groupIdx) => {
+                            const group = groups.find(g => g.id === groupId);
+                            const lesson = lessons.find(l => l.id === (items[0]?.lesson_id || group?.lesson_id));
+                            const palette = groupPalette[groupIdx % groupPalette.length];
+                            const groupTotal = items.reduce((sum, e) => sum + Number(e.price), 0);
+                            const teacherShare = teacher.salary_type === 'ratio'
+                              ? Math.round((groupTotal * teacher.salary_value) / 100 * 100) / 100
+                              : null;
+
+                            return (
+                              <div
+                                key={groupId}
+                                className="salary-group-section"
+                                style={{
+                                  marginBottom: '22px',
+                                  border: `1.5px solid ${palette.border}`,
+                                  borderRadius: '12px',
+                                  overflow: 'hidden',
+                                  backgroundColor: '#ffffff'
+                                }}
+                              >
+                                {/* عنوان الفوج وملخصه */}
+                                <div
+                                  className="salary-group-header"
+                                  style={{
+                                    backgroundColor: palette.headerBg,
+                                    borderBottom: `2px solid ${palette.accent}`,
+                                    padding: '10px 14px',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    gap: '10px'
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <span
+                                      style={{
+                                        display: 'inline-block',
+                                        width: '10px',
+                                        height: '10px',
+                                        borderRadius: '50%',
+                                        backgroundColor: palette.accent
+                                      }}
+                                    />
+                                    <strong style={{ fontSize: '0.95rem', color: palette.text }}>
+                                      {group?.name || 'فوج محذوف'}
+                                    </strong>
+                                    <span
+                                      style={{
+                                        fontSize: '0.75rem',
+                                        fontWeight: 700,
+                                        color: palette.text,
+                                        backgroundColor: '#ffffff',
+                                        border: `1px solid ${palette.border}`,
+                                        borderRadius: '999px',
+                                        padding: '2px 10px'
+                                      }}
+                                    >
+                                      {lesson?.name || 'مادة محذوفة'}
+                                    </span>
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.8rem', color: palette.text, fontWeight: 700, flexWrap: 'wrap' }}>
+                                    <span>العدد: {items.length} تلميذ/ة</span>
+                                    <span>المجموع: {groupTotal} د.م.</span>
+                                    {teacherShare !== null && (
+                                      <span style={{ backgroundColor: palette.accent, color: '#ffffff', padding: '2px 10px', borderRadius: '999px' }}>
+                                        حصة الأستاذ ({teacher.salary_value}%): {teacherShare} د.م.
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <table className="invoice-table salary-group-table" style={{ marginBottom: 0 }}>
+                                  <thead>
+                                    <tr>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}`, width: '44px' }}>#</th>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}` }}>اسم التلميذ(ة)</th>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}` }}>المادة</th>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}` }}>الفوج</th>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}` }}>تاريخ بدء الاشتراك</th>
+                                      <th style={{ backgroundColor: palette.bg, color: palette.text, borderBottom: `1.5px solid ${palette.border}` }}>ثمن الاشتراك المؤدى</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {items.map((e, index) => {
+                                      const rowLesson = lessons.find(l => l.id === (e.lesson_id || group?.lesson_id));
+                                      const student = students.find(s => s.id === e.student_id);
+                                      return (
+                                        <tr key={e.id}>
+                                          <td>{index + 1}</td>
+                                          <td style={{ fontWeight: 'bold' }}>{student?.name || 'تلميذ محذوف'}</td>
+                                          <td>{rowLesson?.name || 'مادة محذوفة'}</td>
+                                          <td>{group?.name || 'فوج محذوف'}</td>
+                                          <td>{e.start_date}</td>
+                                          <td>{e.price} د.م.</td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                  <tfoot>
+                                    <tr style={{ backgroundColor: palette.bg }}>
+                                      <td colSpan={4} style={{ fontWeight: 800, color: palette.text, borderBottom: 'none' }}>
+                                        مجموع فوج {group?.name || 'فوج محذوف'} ({items.length} تلميذ/ة)
+                                        {teacherShare !== null && (
+                                          <span style={{ fontWeight: 700, marginRight: '10px', fontSize: '0.8rem' }}>
+                                            | حصة الأستاذ: {teacherShare} د.م.
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td style={{ fontWeight: 700, color: palette.text, borderBottom: 'none' }}>المجموع:</td>
+                                      <td style={{ fontWeight: 800, color: palette.text, borderBottom: 'none' }}>{groupTotal} د.م.</td>
+                                    </tr>
+                                  </tfoot>
+                                </table>
+                              </div>
+                            );
+                          });
+                        })()}
                       </>
                     )}
 

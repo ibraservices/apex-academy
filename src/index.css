@@ -947,6 +947,25 @@ button, input, select, textarea {
     padding: 0 !important;
     margin: 0 !important;
   }
+
+  .salary-group-section,
+  .salary-group-header,
+  .salary-group-table th,
+  .salary-group-table tfoot tr,
+  .salary-group-header span {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .salary-group-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .salary-group-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
 }
 
 /* شاشة معاينة الفاتورة قبل الطباعة */
