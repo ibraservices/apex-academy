@@ -167,44 +167,83 @@ export default function App() {
     handleLogout();
   };
 
-  // دالات التحديث مع تمرير معرف الجمعية تلقائياً
+  // دالة مساعدة لتحديث أو إضافة سجل في حالة React محلياً دون إعادة تحميل كامل القاعدة
+  const upsertById = <T extends { id: string }>(list: T[], item: T, sortFn?: (a: T, b: T) => number): T[] => {
+    const exists = list.some(existing => existing.id === item.id);
+    const next = exists
+      ? list.map(existing => existing.id === item.id ? item : existing)
+      : [...list, item];
+    return sortFn ? [...next].sort(sortFn) : next;
+  };
+
+  const sortByName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, 'ar');
+  const sortByDateDesc = (field: 'date' | 'invoice_date') => (a: any, b: any) =>
+    (b[field] || '').localeCompare(a[field] || '');
+
+  // دالات التحديث مع تمرير معرف الجمعية تلقائياً وتحديث الحالة محلياً فقط
   const handleSaveLesson = async (lessonData: Omit<Lesson, 'id'> & { id?: string }) => {
-    await saveLesson({
+    const saved = await saveLesson({
       ...lessonData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setLessons(prev => upsertById(prev, saved, sortByName));
   };
 
   const handleDeleteLesson = async (id: string) => {
     await deleteLesson(id);
-    await loadAllData();
+    setLessons(prev => prev.filter(l => l.id !== id));
+    setGroups(prev => prev.filter(g => g.lesson_id !== id));
+    const removedEnrollmentIds = new Set(enrollments.filter(e => e.lesson_id === id).map(e => e.id));
+    setEnrollments(prev => prev.filter(e => e.lesson_id !== id));
+    if (removedEnrollmentIds.size > 0) {
+      setInvoiceItems(prev => prev.map(ii =>
+        ii.enrollment_id && removedEnrollmentIds.has(ii.enrollment_id) ? { ...ii, enrollment_id: null } : ii
+      ));
+    }
   };
 
   const handleSaveTeacher = async (teacherData: Omit<Teacher, 'id'> & { id?: string }) => {
-    await saveTeacher({
+    const saved = await saveTeacher({
       ...teacherData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setTeachers(prev => upsertById(prev, saved, sortByName));
   };
 
   const handleDeleteTeacher = async (id: string) => {
     await deleteTeacher(id);
-    await loadAllData();
+    const affectedGroupIds = new Set(groups.filter(g => g.teacher_id === id).map(g => g.id));
+    const removedEnrollmentIds = new Set(enrollments.filter(e => affectedGroupIds.has(e.group_id)).map(e => e.id));
+    setTeachers(prev => prev.filter(t => t.id !== id));
+    if (affectedGroupIds.size > 0) {
+      setGroups(prev => prev.filter(g => !affectedGroupIds.has(g.id)));
+      setEnrollments(prev => prev.filter(e => !affectedGroupIds.has(e.group_id)));
+    }
+    if (removedEnrollmentIds.size > 0) {
+      setInvoiceItems(prev => prev.map(ii =>
+        ii.enrollment_id && removedEnrollmentIds.has(ii.enrollment_id) ? { ...ii, enrollment_id: null } : ii
+      ));
+    }
   };
 
   const handleSaveGroup = async (groupData: Omit<Group, 'id'> & { id?: string }) => {
-    await saveGroup({
+    const saved = await saveGroup({
       ...groupData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setGroups(prev => upsertById(prev, saved, sortByName));
   };
 
   const handleDeleteGroup = async (id: string) => {
     await deleteGroup(id);
-    await loadAllData();
+    const removedEnrollmentIds = new Set(enrollments.filter(e => e.group_id === id).map(e => e.id));
+    setGroups(prev => prev.filter(g => g.id !== id));
+    setEnrollments(prev => prev.filter(e => e.group_id !== id));
+    if (removedEnrollmentIds.size > 0) {
+      setInvoiceItems(prev => prev.map(ii =>
+        ii.enrollment_id && removedEnrollmentIds.has(ii.enrollment_id) ? { ...ii, enrollment_id: null } : ii
+      ));
+    }
   };
 
   const handleSaveStudent = async (studentData: Omit<Student, 'id'> & { id?: string }) => {
@@ -212,13 +251,19 @@ export default function App() {
       ...studentData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setStudents(prev => upsertById(prev, saved, sortByName));
     return saved;
   };
 
   const handleDeleteStudent = async (id: string) => {
     await deleteStudent(id);
-    await loadAllData();
+    const removedInvoiceIds = new Set(invoices.filter(i => i.student_id === id).map(i => i.id));
+    setStudents(prev => prev.filter(s => s.id !== id));
+    setEnrollments(prev => prev.filter(e => e.student_id !== id));
+    if (removedInvoiceIds.size > 0) {
+      setInvoices(prev => prev.filter(i => !removedInvoiceIds.has(i.id)));
+      setInvoiceItems(prev => prev.filter(ii => !removedInvoiceIds.has(ii.invoice_id)));
+    }
   };
 
   const handleSaveEnrollment = async (enrollmentData: Omit<Enrollment, 'id'> & { id?: string }) => {
@@ -227,12 +272,13 @@ export default function App() {
       ...enrollmentData,
       association_id: profile?.association_id || undefined
     });
-    
+    setEnrollments(prev => upsertById(prev, saved));
+
     if (isNew && saved) {
       // إنشاء فاتورة تلقائية عند التسجيل
       const invoiceDate = saved.start_date || new Date().toISOString().split('T')[0];
       const dueDate = saved.end_date || new Date().toISOString().split('T')[0];
-      
+
       const savedInvoice = await saveInvoice({
         student_id: saved.student_id,
         total_amount: saved.price,
@@ -242,39 +288,53 @@ export default function App() {
         due_date: dueDate,
         association_id: profile?.association_id || undefined
       });
-      
+      setInvoices(prev => upsertById(prev, savedInvoice, sortByDateDesc('invoice_date')));
+
       if (savedInvoice) {
         const group = groups.find(g => g.id === saved.group_id);
         const lesson = lessons.find(l => l.id === saved.lesson_id);
         const desc = `اشتراك مادة ${lesson?.name || 'مادة دراسية'} - فوج ${group?.name || 'فوج دراسي'}`;
-        
-        await saveInvoiceItem({
+
+        const savedItem = await saveInvoiceItem({
           invoice_id: savedInvoice.id,
           enrollment_id: saved.id,
           description: desc,
           amount: saved.price,
           association_id: profile?.association_id || undefined
         });
+        setInvoiceItems(prev => upsertById(prev, savedItem));
       }
     }
-    await loadAllData();
     return saved;
   };
 
   const handleDeleteEnrollment = async (id: string) => {
     // تنظيف الفواتير وبنودها المرتبطة بالاشتراك المحذوف
     const linkedItems = invoiceItems.filter(ii => ii.enrollment_id === id);
+    const deletedItemIds = new Set<string>();
+    const deletedInvoiceIds = new Set<string>();
+
     for (const item of linkedItems) {
       await deleteInvoiceItem(item.id);
-      
-      const remainingItems = invoiceItems.filter(ii => ii.invoice_id === item.invoice_id && ii.id !== item.id);
+      deletedItemIds.add(item.id);
+
+      const remainingItems = invoiceItems.filter(
+        ii => ii.invoice_id === item.invoice_id && !deletedItemIds.has(ii.id)
+      );
       if (remainingItems.length === 0) {
         await deleteInvoice(item.invoice_id);
+        deletedInvoiceIds.add(item.invoice_id);
       }
     }
-    
+
     await deleteEnrollment(id);
-    await loadAllData();
+    if (deletedItemIds.size > 0) {
+      setInvoiceItems(prev => prev.filter(ii => !deletedItemIds.has(ii.id)));
+    }
+    if (deletedInvoiceIds.size > 0) {
+      setInvoices(prev => prev.filter(i => !deletedInvoiceIds.has(i.id)));
+    }
+    setEnrollments(prev => prev.filter(e => e.id !== id));
   };
 
   const handleSaveInvoice = async (invoiceData: Omit<Invoice, 'id'> & { id?: string }) => {
@@ -282,13 +342,14 @@ export default function App() {
       ...invoiceData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setInvoices(prev => upsertById(prev, saved, sortByDateDesc('invoice_date')));
     return saved;
   };
 
   const handleDeleteInvoice = async (id: string) => {
     await deleteInvoice(id);
-    await loadAllData();
+    setInvoices(prev => prev.filter(i => i.id !== id));
+    setInvoiceItems(prev => prev.filter(ii => ii.invoice_id !== id));
   };
 
   const handleSaveInvoiceItem = async (itemData: Omit<InvoiceItem, 'id'> & { id?: string }) => {
@@ -296,34 +357,35 @@ export default function App() {
       ...itemData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setInvoiceItems(prev => upsertById(prev, saved));
     return saved;
   };
 
   const handleSaveExpense = async (expenseData: Omit<Expense, 'id'> & { id?: string }) => {
-    await saveExpense({
+    const saved = await saveExpense({
       ...expenseData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setExpenses(prev => upsertById(prev, saved, sortByDateDesc('date')));
   };
 
   const handleDeleteExpense = async (id: string) => {
     await deleteExpense(id);
-    await loadAllData();
+    setExpenses(prev => prev.filter(e => e.id !== id));
   };
 
   const handleSaveAcademicLevel = async (levelData: Omit<AcademicLevel, 'id'> & { id?: string }) => {
-    await saveAcademicLevel({
+    const saved = await saveAcademicLevel({
       ...levelData,
       association_id: profile?.association_id || undefined
     });
-    await loadAllData();
+    setAcademicLevels(prev => upsertById(prev, saved, sortByName));
   };
 
   const handleDeleteAcademicLevel = async (id: string) => {
     await deleteAcademicLevel(id);
-    await loadAllData();
+    setAcademicLevels(prev => prev.filter(l => l.id !== id));
+    setGroups(prev => prev.map(g => g.level_id === id ? { ...g, level_id: undefined } : g));
   };
 
   const handleInitializeDefaultData = async () => {
