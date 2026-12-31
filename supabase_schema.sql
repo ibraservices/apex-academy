@@ -575,3 +575,17 @@ CREATE POLICY "attendance_super_admin" ON public.attendance FOR ALL USING (publi
 CREATE POLICY "attendance_association_admin" ON public.attendance FOR ALL 
   USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
   WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+
+-- ==========================================================
+-- 11. فهارس تسريع الاستعلامات (Performance Indexes)
+-- ==========================================================
+CREATE INDEX IF NOT EXISTS idx_academic_levels_assoc ON public.academic_levels(association_id);
+CREATE INDEX IF NOT EXISTS idx_lessons_assoc ON public.lessons(association_id);
+CREATE INDEX IF NOT EXISTS idx_teachers_assoc ON public.teachers(association_id);
+CREATE INDEX IF NOT EXISTS idx_groups_assoc_teacher_lesson ON public.groups(association_id, teacher_id, lesson_id);
+CREATE INDEX IF NOT EXISTS idx_students_assoc_level ON public.students(association_id, academic_level);
+CREATE INDEX IF NOT EXISTS idx_enrollments_assoc_group_student ON public.enrollments(association_id, group_id, student_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_assoc_student_date ON public.invoices(association_id, student_id, invoice_date DESC);
+CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice_enrollment ON public.invoice_items(invoice_id, enrollment_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_assoc_date ON public.expenses(association_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_attendance_assoc_group_date ON public.attendance(association_id, group_id, session_date DESC);

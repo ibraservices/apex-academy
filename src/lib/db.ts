@@ -551,6 +551,30 @@ export function mockLogout(): void {
 }
 
 // ==========================================
+// دالة مساعدة لجلب جميع الصفوف على دفعات (لتجاوز حد 1000 صف في Supabase)
+// ==========================================
+const SUPABASE_PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
+): Promise<T[]> {
+  const allRows: T[] = [];
+  let from = 0;
+
+  while (true) {
+    const to = from + SUPABASE_PAGE_SIZE - 1;
+    const { data, error } = await buildQuery(from, to);
+    if (error) throw error;
+    const page = data || [];
+    allRows.push(...page);
+    if (page.length < SUPABASE_PAGE_SIZE) break;
+    from += SUPABASE_PAGE_SIZE;
+  }
+
+  return allRows;
+}
+
+// ==========================================
 // وظائف الدروس (Lessons CRUD)
 // ==========================================
 export async function getLessons(): Promise<Lesson[]> {
@@ -743,9 +767,10 @@ export async function deleteGroup(id: string): Promise<void> {
 // ==========================================
 export async function getStudents(): Promise<Student[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.from('students').select('*').order('name');
-    if (error) throw error;
-    return data || [];
+    const client = supabase;
+    return fetchAllRows<Student>((from, to) =>
+      client.from('students').select('*').order('name').order('id').range(from, to)
+    );
   } else {
     const assocId = getProfileAssociationId();
     const role = getProfileRole();
@@ -859,9 +884,10 @@ export async function deleteAcademicLevel(id: string): Promise<void> {
 // ==========================================
 export async function getEnrollments(): Promise<Enrollment[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.from('enrollments').select('*');
-    if (error) throw error;
-    return data || [];
+    const client = supabase;
+    return fetchAllRows<Enrollment>((from, to) =>
+      client.from('enrollments').select('*').order('id').range(from, to)
+    );
   } else {
     const assocId = getProfileAssociationId();
     const role = getProfileRole();
@@ -938,9 +964,10 @@ export function countTeacherStudents(teacher: Teacher, enrollments: Enrollment[]
 // ==========================================
 export async function getExpenses(): Promise<Expense[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.from('expenses').select('*').order('date', { ascending: false });
-    if (error) throw error;
-    return data || [];
+    const client = supabase;
+    return fetchAllRows<Expense>((from, to) =>
+      client.from('expenses').select('*').order('date', { ascending: false }).order('id').range(from, to)
+    );
   } else {
     const assocId = getProfileAssociationId();
     const role = getProfileRole();
@@ -994,9 +1021,10 @@ export async function deleteExpense(id: string): Promise<void> {
 // ==========================================
 export async function getInvoices(): Promise<Invoice[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.from('invoices').select('*').order('invoice_date', { ascending: false });
-    if (error) throw error;
-    return data || [];
+    const client = supabase;
+    return fetchAllRows<Invoice>((from, to) =>
+      client.from('invoices').select('*').order('invoice_date', { ascending: false }).order('id').range(from, to)
+    );
   } else {
     const assocId = getProfileAssociationId();
     const role = getProfileRole();
@@ -1054,9 +1082,10 @@ export async function deleteInvoice(id: string): Promise<void> {
 // ==========================================
 export async function getInvoiceItems(): Promise<InvoiceItem[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.from('invoice_items').select('*');
-    if (error) throw error;
-    return data || [];
+    const client = supabase;
+    return fetchAllRows<InvoiceItem>((from, to) =>
+      client.from('invoice_items').select('*').order('id').range(from, to)
+    );
   } else {
     const assocId = getProfileAssociationId();
     const role = getProfileRole();
@@ -1154,18 +1183,16 @@ export async function initializeDefaultData(associationId: string): Promise<void
 // ==========================================
 export async function getAttendance(groupId?: string, sessionDate?: string): Promise<AttendanceRecord[]> {
   if (isSupabaseConfigured && supabase) {
+    const client = supabase;
     try {
-      let query = supabase.from('attendance').select('*').order('created_at', { ascending: false });
-      if (groupId) query = query.eq('group_id', groupId);
-      if (sessionDate) query = query.eq('session_date', sessionDate);
-      const { data, error } = await query;
-      if (error) {
-        console.warn('Supabase attendance query warning, falling back to local storage:', error.message);
-        return getLocalAttendance(groupId, sessionDate);
-      }
-      return data || [];
-    } catch (e) {
-      console.warn('Supabase attendance exception, falling back to local storage:', e);
+      return await fetchAllRows<AttendanceRecord>((from, to) => {
+        let query = client.from('attendance').select('*').order('created_at', { ascending: false }).order('id');
+        if (groupId) query = query.eq('group_id', groupId);
+        if (sessionDate) query = query.eq('session_date', sessionDate);
+        return query.range(from, to);
+      });
+    } catch (e: any) {
+      console.warn('Supabase attendance query warning, falling back to local storage:', e?.message || e);
       return getLocalAttendance(groupId, sessionDate);
     }
   } else {
