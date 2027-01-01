@@ -82,24 +82,14 @@ export const StudentsManager = ({
   const [invoiceSearchTerm, setInvoiceSearchTerm] = useState('');
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>('all');
   const [invoiceStudentFilter, setInvoiceStudentFilter] = useState<string>('all');
-  
-  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
-  const [manualInvoiceStudentId, setManualInvoiceStudentId] = useState('');
-  const [manualInvoiceDate, setManualInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
-  const [manualInvoiceDueDate, setManualInvoiceDueDate] = useState(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + 1);
-    return d.toISOString().split('T')[0];
-  });
-  const [manualInvoiceItems, setManualInvoiceItems] = useState<Array<{ description: string; amount: number }>>([
-    { description: '', amount: 0 }
-  ]);
+  const [invoiceMonthFilter, setInvoiceMonthFilter] = useState<string>('all');
 
   // حالات الدفع وسند القبض
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [activePaymentInvoice, setActivePaymentInvoice] = useState<Invoice | null>(null);
   const [paymentAmountInput, setPaymentAmountInput] = useState<number>(0);
   const [activeReceiptInvoice, setActiveReceiptInvoice] = useState<Invoice | null>(null);
+  const [activeReceiptItemsOverride, setActiveReceiptItemsOverride] = useState<InvoiceItem[] | null>(null);
 
   // حالات وتدابير سندات القبض القديمة (متوافقة)
   const [activeReceiptEnrollment, setActiveReceiptEnrollment] = useState<Enrollment | null>(null);
@@ -397,43 +387,38 @@ export const StudentsManager = ({
     setEnrollNotes('');
   };
 
-  // دوال الفواتير والمدفوعات المضافة
-  const handleOpenInvoiceModal = () => {
-    setManualInvoiceStudentId(students[0]?.id || '');
-    setManualInvoiceDate(new Date().toISOString().split('T')[0]);
-    const d = new Date();
-    d.setMonth(d.getMonth() + 1);
-    setManualInvoiceDueDate(d.toISOString().split('T')[0]);
-    setManualInvoiceItems([{ description: '', amount: 0 }]);
-    setIsInvoiceModalOpen(true);
+  const handleCloseReceiptModal = () => {
+    setActiveReceiptInvoice(null);
+    setActiveReceiptItemsOverride(null);
   };
 
-  const handleCloseInvoiceModal = () => {
-    setIsInvoiceModalOpen(false);
-    setManualInvoiceStudentId('');
-    setManualInvoiceItems([{ description: '', amount: 0 }]);
-  };
+  const handleOpenCollectiveReceipt = (studentId: string, invoicesToCombine: Invoice[]) => {
+    if (invoicesToCombine.length === 0) return;
+    if (invoicesToCombine.length === 1) {
+      setActiveReceiptItemsOverride(null);
+      setActiveReceiptInvoice(invoicesToCombine[0]);
+      return;
+    }
 
-  const handleAddManualInvoiceItem = () => {
-    setManualInvoiceItems([...manualInvoiceItems, { description: '', amount: 0 }]);
-  };
+    const totalAmount = invoicesToCombine.reduce((sum, inv) => sum + Number(inv.total_amount), 0);
+    const totalPaid = invoicesToCombine.reduce((sum, inv) => sum + Number(inv.paid_amount), 0);
+    const status: 'paid' | 'partial' | 'unpaid' =
+      totalPaid >= totalAmount ? 'paid' : (totalPaid > 0 ? 'partial' : 'unpaid');
+    const invoiceIds = new Set(invoicesToCombine.map(inv => inv.id));
+    const combinedItems = invoiceItems.filter(ii => invoiceIds.has(ii.invoice_id));
+    const sortedDates = [...invoicesToCombine].map(i => i.invoice_date).filter(Boolean).sort();
+    const sortedDue = [...invoicesToCombine].map(i => i.due_date).filter(Boolean).sort();
 
-  const handleRemoveManualInvoiceItem = (index: number) => {
-    if (manualInvoiceItems.length <= 1) return;
-    setManualInvoiceItems(manualInvoiceItems.filter((_, i) => i !== index));
-  };
-
-  const handleManualInvoiceItemChange = (index: number, field: 'description' | 'amount', value: any) => {
-    const updated = manualInvoiceItems.map((item, i) => {
-      if (i === index) {
-        return {
-          ...item,
-          [field]: field === 'amount' ? Number(value) : value
-        };
-      }
-      return item;
+    setActiveReceiptItemsOverride(combinedItems);
+    setActiveReceiptInvoice({
+      id: 'GROUP-' + (invoiceMonthFilter !== 'all' ? invoiceMonthFilter : new Date().toISOString().slice(0, 7)),
+      student_id: studentId,
+      total_amount: totalAmount,
+      paid_amount: totalPaid,
+      payment_status: status,
+      invoice_date: sortedDates[0] || new Date().toISOString().split('T')[0],
+      due_date: sortedDue[sortedDue.length - 1] || new Date().toISOString().split('T')[0]
     });
-    setManualInvoiceItems(updated);
   };
 
   const handleOpenPaymentModal = (invoice: Invoice) => {
@@ -524,41 +509,34 @@ export const StudentsManager = ({
       notes: enrollNotes
     };
 
-    await onSaveEnrollment(enrollmentToSave);
-    handleCloseEnrollModal();
-  };
+    const savedEnrollment = await onSaveEnrollment(enrollmentToSave);
 
-  const handleSubmitInvoice = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!manualInvoiceStudentId || manualInvoiceItems.length === 0) {
-      alert('يرجى اختيار التلميذ وإدخال بنود الفاتورة.');
-      return;
-    }
+    // مزامنة أحدث فاتورة مرتبطة بهذا الاشتراك عند التعديل (مصدر واحد للحقيقة)
+    if (editingEnrollmentId && savedEnrollment) {
+      const linkedInvoiceIds = new Set(
+        invoiceItems.filter(ii => ii.enrollment_id === editingEnrollmentId).map(ii => ii.invoice_id)
+      );
+      const latestInvoice = invoices
+        .filter(inv => linkedInvoiceIds.has(inv.id))
+        .sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''))[0];
 
-    const totalAmount = manualInvoiceItems.reduce((sum, item) => sum + Number(item.amount), 0);
-
-    const savedInvoice = await onSaveInvoice({
-      student_id: manualInvoiceStudentId,
-      total_amount: totalAmount,
-      paid_amount: 0,
-      payment_status: 'unpaid',
-      invoice_date: manualInvoiceDate,
-      due_date: manualInvoiceDueDate
-    });
-
-    if (savedInvoice) {
-      for (const item of manualInvoiceItems) {
-        if (item.description.trim()) {
-          await onSaveInvoiceItem({
-            invoice_id: savedInvoice.id,
-            description: item.description,
-            amount: Number(item.amount)
+      if (latestInvoice) {
+        const linkedItemsForInv = invoiceItems.filter(ii => ii.invoice_id === latestInvoice.id);
+        if (linkedItemsForInv.length === 1) {
+          const newPaid = savedEnrollment.paid_amount !== undefined ? savedEnrollment.paid_amount : savedEnrollment.price;
+          await onSaveInvoice({
+            ...latestInvoice,
+            total_amount: savedEnrollment.price,
+            paid_amount: newPaid,
+            payment_status: savedEnrollment.payment_status || 'paid',
+            invoice_date: savedEnrollment.start_date,
+            due_date: savedEnrollment.end_date
           });
         }
       }
     }
 
-    handleCloseInvoiceModal();
+    handleCloseEnrollModal();
   };
 
   const handleSubmitPayment = async (e: FormEvent) => {
@@ -579,6 +557,22 @@ export const StudentsManager = ({
       payment_status: newStatus
     });
 
+    // مزامنة الاشتراك المرتبط تلقائياً حتى يتطابق مع حالة الفاتورة
+    const linkedEnrollmentItems = invoiceItems.filter(
+      ii => ii.invoice_id === activePaymentInvoice.id && ii.enrollment_id
+    );
+    if (linkedEnrollmentItems.length === 1 && linkedEnrollmentItems[0].enrollment_id) {
+      const targetEnrollment = enrollments.find(en => en.id === linkedEnrollmentItems[0].enrollment_id);
+      if (targetEnrollment) {
+        const syncedPaid = Math.min(newPaidAmount, targetEnrollment.price);
+        await onSaveEnrollment({
+          ...targetEnrollment,
+          paid_amount: syncedPaid,
+          payment_status: newStatus
+        });
+      }
+    }
+
     handleClosePaymentModal();
   };
 
@@ -595,30 +589,54 @@ export const StudentsManager = ({
   };
 
   const handlePrintEnrollmentReceipt = (enrollment: Enrollment, student: Student) => {
-    const item = invoiceItems.find(ii => ii.enrollment_id === enrollment.id);
-    if (item) {
-      const invoice = invoices.find(i => i.id === item.invoice_id);
-      if (invoice) {
-        setActiveReceiptInvoice(invoice);
-        return;
-      }
+    const linkedIds = new Set(
+      invoiceItems.filter(ii => ii.enrollment_id === enrollment.id).map(ii => ii.invoice_id)
+    );
+    const latestInvoice = invoices
+      .filter(i => linkedIds.has(i.id))
+      .sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''))[0];
+    if (latestInvoice) {
+      setActiveReceiptItemsOverride(null);
+      setActiveReceiptInvoice(latestInvoice);
+      return;
     }
     // التراجع للوصل القديم في حال عدم وجود فاتورة مرتبطة
     setActiveReceiptEnrollment(enrollment);
     setActiveReceiptStudent(student);
   };
 
+  const availableMonths = Array.from(
+    new Set(invoices.map(inv => (inv.invoice_date || '').slice(0, 7)).filter(Boolean))
+  ).sort((a, b) => b.localeCompare(a));
+
+  const formatMonthLabel = (ym: string) => {
+    const [year, month] = ym.split('-').map(Number);
+    if (!year || !month) return ym;
+    return new Date(year, month - 1, 1).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' });
+  };
+
   const filteredInvoices = invoices.filter(invoice => {
     const student = students.find(s => s.id === invoice.student_id);
     const studentName = student ? student.name.toLowerCase() : '';
-    const matchesSearch = studentName.includes(invoiceSearchTerm.toLowerCase()) || 
+    const matchesSearch = studentName.includes(invoiceSearchTerm.toLowerCase()) ||
                           invoice.id.toLowerCase().includes(invoiceSearchTerm.toLowerCase());
-    
+
     const matchesStatus = invoiceStatusFilter === 'all' || invoice.payment_status === invoiceStatusFilter;
     const matchesStudent = invoiceStudentFilter === 'all' || invoice.student_id === invoiceStudentFilter;
-    
-    return matchesSearch && matchesStatus && matchesStudent;
+    const matchesMonth = invoiceMonthFilter === 'all' || (invoice.invoice_date || '').startsWith(invoiceMonthFilter);
+
+    return matchesSearch && matchesStatus && matchesStudent && matchesMonth;
   });
+
+  const invoicesSummary = filteredInvoices.reduce(
+    (acc, inv) => {
+      acc.total += Number(inv.total_amount) || 0;
+      acc.paid += Number(inv.paid_amount) || 0;
+      return acc;
+    },
+    { total: 0, paid: 0 }
+  );
+  const invoicesRemaining = invoicesSummary.total - invoicesSummary.paid;
 
   return (
     <div>
@@ -631,8 +649,8 @@ export const StudentsManager = ({
             </>
           ) : (
             <>
-              <h2>إدارة الفواتير والمدفوعات</h2>
-              <p>استعراض فواتير التلاميذ، وتوثيق مقبوضات الدفعات وطباعة سندات القبض المجمعة</p>
+              <h2>سجل المدفوعات والأرشيف</h2>
+              <p>أرشيف دفعات الاشتراكات الشهرية حسب الشهر، مرتبط تلقائياً بحالة التلاميذ مع إمكانية طباعة وصل مجمّع</p>
             </>
           )}
         </div>
@@ -642,10 +660,15 @@ export const StudentsManager = ({
             تسجيل تلميذ جديد
           </button>
         ) : (
-          <button className="btn btn-primary" onClick={handleOpenInvoiceModal}>
-            <Plus size={18} />
-            إنشاء فاتورة يدوية
-          </button>
+          invoiceStudentFilter !== 'all' && filteredInvoices.length > 0 && (
+            <button
+              className="btn btn-primary"
+              onClick={() => handleOpenCollectiveReceipt(invoiceStudentFilter, filteredInvoices)}
+            >
+              <Printer size={18} />
+              طباعة وصل مجمّع للتلميذ
+            </button>
+          )
         )}
       </div>
 
@@ -668,7 +691,7 @@ export const StudentsManager = ({
           style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
         >
           <Wallet size={18} />
-          <span>الفواتير والمدفوعات</span>
+          <span>سجل المدفوعات والأرشيف</span>
         </button>
       </div>
 
@@ -1038,7 +1061,17 @@ export const StudentsManager = ({
             </div>
 
             <div className="filter-group">
-              <label className="filter-label">حالة دفع الفاتورة</label>
+              <label className="filter-label">الشهر</label>
+              <select className="filter-input" value={invoiceMonthFilter} onChange={(e) => setInvoiceMonthFilter(e.target.value)}>
+                <option value="all">كل الأشهر</option>
+                {availableMonths.map(ym => (
+                  <option key={ym} value={ym}>{formatMonthLabel(ym)}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <label className="filter-label">حالة الدفع</label>
               <select className="filter-input" value={invoiceStatusFilter} onChange={(e) => setInvoiceStatusFilter(e.target.value)}>
                 <option value="all">كل الفواتير</option>
                 <option value="paid">مدفوعة بالكامل</option>
@@ -1058,19 +1091,47 @@ export const StudentsManager = ({
             </div>
           </div>
 
+          {/* ملخص سريع للأرشيف المعروض */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+            <div style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 16px' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>إجمالي المطلوب ({filteredInvoices.length} سجل)</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-dark)', marginTop: '2px' }}>{invoicesSummary.total} د.م.</div>
+            </div>
+            <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '12px 16px' }}>
+              <div style={{ fontSize: '0.78rem', color: '#166534' }}>المحصّل</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#15803d', marginTop: '2px' }}>{invoicesSummary.paid} د.م.</div>
+            </div>
+            <div style={{ backgroundColor: invoicesRemaining > 0 ? '#fef2f2' : '#f0fdf4', border: invoicesRemaining > 0 ? '1px solid #fecaca' : '1px solid #bbf7d0', borderRadius: '10px', padding: '12px 16px' }}>
+              <div style={{ fontSize: '0.78rem', color: invoicesRemaining > 0 ? '#991b1b' : '#166534' }}>المتبقي</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: invoicesRemaining > 0 ? '#dc2626' : '#15803d', marginTop: '2px' }}>{invoicesRemaining} د.م.</div>
+            </div>
+          </div>
+
           {/* تنبيه فلترة التلميذ المحدد */}
           {invoiceStudentFilter !== 'all' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', backgroundColor: 'var(--primary-blue-subtle)', padding: '10px 16px', borderRadius: '8px', border: '1px solid var(--primary-blue-light)' }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 'bold', color: 'var(--primary-blue-dark)' }}>
-                تصفية الفواتير للتلميذ: {students.find(s => s.id === invoiceStudentFilter)?.name}
-              </span>
-              <button 
-                className="btn btn-outline" 
-                style={{ padding: '2px 8px', fontSize: '0.75rem', minHeight: 'auto' }}
-                onClick={() => setInvoiceStudentFilter('all')}
-              >
-                إلغاء التصفية
-              </button>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '16px', backgroundColor: 'var(--primary-blue-subtle)', padding: '10px 16px', borderRadius: '8px', border: '1px solid var(--primary-blue-light)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: 'bold', color: 'var(--primary-blue-dark)' }}>
+                  سجل دفعات التلميذ: {students.find(s => s.id === invoiceStudentFilter)?.name}
+                </span>
+                <button
+                  className="btn btn-outline"
+                  style={{ padding: '2px 8px', fontSize: '0.75rem', minHeight: 'auto' }}
+                  onClick={() => setInvoiceStudentFilter('all')}
+                >
+                  إلغاء التصفية
+                </button>
+              </div>
+              {filteredInvoices.length > 0 && (
+                <button
+                  className="btn btn-primary"
+                  style={{ padding: '5px 12px', fontSize: '0.8rem', minHeight: 'auto' }}
+                  onClick={() => handleOpenCollectiveReceipt(invoiceStudentFilter, filteredInvoices)}
+                >
+                  <Printer size={14} />
+                  طباعة وصل مجمّع ({filteredInvoices.length} {filteredInvoices.length === 1 ? 'مادة' : 'مواد'})
+                </button>
+              )}
             </div>
           )}
 
@@ -1135,10 +1196,10 @@ export const StudentsManager = ({
                             <button 
                               className="btn btn-primary" 
                               style={{ padding: '4px 8px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                              onClick={() => setActiveReceiptInvoice(invoice)}
+                              onClick={() => { setActiveReceiptItemsOverride(null); setActiveReceiptInvoice(invoice); }}
                             >
                               <Printer size={12} />
-                              <span>سند قبض مجمع</span>
+                              <span>سند قبض</span>
                             </button>
                             <button 
                               className="btn-icon-only danger" 
@@ -1758,7 +1819,7 @@ export const StudentsManager = ({
       {/* نافذة استعراض وطباعة سند القبض المجمع للفاتورة */}
       {activeReceiptInvoice && (() => {
         const student = students.find(s => s.id === activeReceiptInvoice.student_id);
-        const items = invoiceItems.filter(ii => ii.invoice_id === activeReceiptInvoice.id);
+        const items = activeReceiptItemsOverride || invoiceItems.filter(ii => ii.invoice_id === activeReceiptInvoice.id);
         const remaining = activeReceiptInvoice.total_amount - activeReceiptInvoice.paid_amount;
         
         const handlePrint = () => {
@@ -1771,11 +1832,11 @@ export const StudentsManager = ({
 
         return (
           <>
-            <div className="receipt-modal-overlay no-print" onClick={() => setActiveReceiptInvoice(null)}>
+            <div className="receipt-modal-overlay no-print" onClick={handleCloseReceiptModal}>
               <div className="receipt-modal-content" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
                 <button 
                   style={{ position: 'absolute', top: '20px', left: '20px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }} 
-                  onClick={() => setActiveReceiptInvoice(null)}
+                  onClick={handleCloseReceiptModal}
                 >
                   <X size={20} />
                 </button>
@@ -1872,7 +1933,7 @@ export const StudentsManager = ({
                 </div>
 
                 <div style={{ marginTop: '24px', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                  <button className="btn btn-outline" onClick={() => setActiveReceiptInvoice(null)}>إغلاق</button>
+                  <button className="btn btn-outline" onClick={handleCloseReceiptModal}>إغلاق</button>
                   <button className="btn btn-primary" onClick={handlePrint} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Printer size={16} />
                     <span>طباعة سند القبض</span>
@@ -2174,135 +2235,6 @@ export const StudentsManager = ({
           </>
         );
       })()}
-
-      {/* نافذة إنشاء فاتورة يدوية جديدة */}
-      {isInvoiceModalOpen && (
-        <div className="modal-overlay no-print">
-          <div className="modal-content" style={{ maxWidth: '650px' }}>
-            <div className="modal-header">
-              <h3 className="modal-title">إنشاء فاتورة يدوية جديدة</h3>
-              <button className="modal-close-btn" onClick={handleCloseInvoiceModal}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitInvoice}>
-              <div className="modal-body">
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="form-label">اختر التلميذ *</label>
-                    <select
-                      className="form-input"
-                      required
-                      value={manualInvoiceStudentId}
-                      onChange={(e) => setManualInvoiceStudentId(e.target.value)}
-                    >
-                      <option value="" disabled>اختر التلميذ</option>
-                      {students.map(s => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-grid two-cols">
-                    <div className="form-group">
-                      <label className="form-label">تاريخ الفاتورة *</label>
-                      <input
-                        type="date"
-                        className="form-input"
-                        required
-                        value={manualInvoiceDate}
-                        onChange={(e) => setManualInvoiceDate(e.target.value)}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">تاريخ الاستحقاق *</label>
-                      <input
-                        type="date"
-                        className="form-input"
-                        required
-                        value={manualInvoiceDueDate}
-                        onChange={(e) => setManualInvoiceDueDate(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: '16px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <span style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>بنود الفاتورة:</span>
-                      <button 
-                        type="button" 
-                        className="btn btn-outline" 
-                        style={{ padding: '4px 12px', fontSize: '0.75rem' }} 
-                        onClick={handleAddManualInvoiceItem}
-                      >
-                        <Plus size={12} />
-                        إضافة بند
-                      </button>
-                    </div>
-
-                    {manualInvoiceItems.map((item, index) => (
-                      <div key={index} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
-                        <div className="form-group" style={{ flexGrow: 1, marginBottom: 0 }}>
-                          <input
-                            type="text"
-                            className="form-input"
-                            required
-                            placeholder="وصف البند (مثال: رسوم التسجيل، رسوم كتاب...)"
-                            value={item.description}
-                            onChange={(e) => handleManualInvoiceItemChange(index, 'description', e.target.value)}
-                          />
-                        </div>
-                        <div className="form-group" style={{ width: '120px', marginBottom: 0 }}>
-                          <input
-                            type="number"
-                            className="form-input"
-                            required
-                            min="0"
-                            placeholder="المبلغ"
-                            value={item.amount || ''}
-                            onChange={(e) => handleManualInvoiceItemChange(index, 'amount', e.target.value)}
-                          />
-                        </div>
-                        {manualInvoiceItems.length > 1 && (
-                          <button 
-                            type="button" 
-                            className="btn-icon-only danger" 
-                            style={{ padding: '10px' }}
-                            onClick={() => handleRemoveManualInvoiceItem(index)}
-                          >
-                            <X size={14} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ 
-                    marginTop: '16px', 
-                    padding: '12px 16px', 
-                    backgroundColor: 'var(--primary-blue-subtle)', 
-                    borderRadius: '8px', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    fontWeight: 'bold', 
-                    color: 'var(--primary-blue-dark)',
-                    fontSize: '0.95rem'
-                  }}>
-                    <span>المبلغ الكلي التقديري:</span>
-                    <span>{manualInvoiceItems.reduce((sum, item) => sum + Number(item.amount || 0), 0)} د.م.</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline" onClick={handleCloseInvoiceModal}>إلغاء</button>
-                <button type="submit" className="btn btn-primary">حفظ الفاتورة</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* نافذة سداد دفعة فاتورة */}
       {isPaymentModalOpen && activePaymentInvoice && (() => {
