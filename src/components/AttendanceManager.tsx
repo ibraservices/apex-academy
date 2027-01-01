@@ -36,6 +36,7 @@ interface AttendanceManagerProps {
   students: Student[];
   academicLevels: AcademicLevel[];
   associationName?: string;
+  associationId?: string;
 }
 
 export const AttendanceManager = ({
@@ -45,7 +46,8 @@ export const AttendanceManager = ({
   enrollments,
   students,
   academicLevels,
-  associationName = 'مركز أيبكس للدعم واللغات'
+  associationName = 'مركز أيبكس للدعم واللغات',
+  associationId
 }: AttendanceManagerProps) => {
   // الحالات العامة
   const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id || '');
@@ -202,16 +204,22 @@ export const AttendanceManager = ({
     setIsSaving(true);
     setSaveSuccessMsg(null);
     try {
+      const resolvedAssocId = associationId || currentGroup?.association_id || undefined;
       const recordsToSave = groupStudents.map(student => ({
         student_id: student.id,
         group_id: selectedGroupId,
         session_date: sessionDate,
         status: attendanceData[student.id]?.status || 'present',
-        notes: attendanceData[student.id]?.notes || ''
+        notes: attendanceData[student.id]?.notes || '',
+        association_id: resolvedAssocId
       }));
 
       await saveAttendanceBatch(recordsToSave);
-      setSaveSuccessMsg('تم حفظ وتحديث سجل الحضور بنجاح!');
+      setSaveSuccessMsg('تم حفظ وتحديث سجل الحضور بنجاح في السحابة!');
+      // تحديث الأرشيف فوراً حتى تظهر الحصة عند الانتقال إلى تبويب السجل
+      if (activeTab === 'history') {
+        await loadHistory();
+      }
       setTimeout(() => setSaveSuccessMsg(null), 4000);
     } catch (err: any) {
       alert('حدث خطأ أثناء حفظ سجل الحضور: ' + (err.message || ''));

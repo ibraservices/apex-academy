@@ -1217,34 +1217,26 @@ function getLocalAttendance(groupId?: string, sessionDate?: string): AttendanceR
 }
 
 export async function saveAttendanceBatch(records: (Omit<AttendanceRecord, 'id'> & { id?: string, association_id?: string })[]): Promise<void> {
-  const assocId = getProfileAssociationId() || '';
+  const assocId = getProfileAssociationId() || undefined;
   const preparedRecords = records.map(r => ({
     ...r,
     association_id: r.association_id || assocId
   }));
 
   if (isSupabaseConfigured && supabase) {
-    try {
-      const { error } = await supabase.from('attendance').upsert(
-        preparedRecords.map(r => ({
-          ...(r.id ? { id: r.id } : {}),
-          student_id: r.student_id,
-          group_id: r.group_id,
-          session_date: r.session_date,
-          status: r.status,
-          notes: r.notes || '',
-          association_id: r.association_id
-        })),
-        { onConflict: 'student_id,group_id,session_date' }
-      );
-      if (error) {
-        console.warn('Supabase attendance upsert warning, saving locally:', error.message);
-        saveLocalAttendanceBatch(preparedRecords);
-      }
-    } catch (e) {
-      console.warn('Supabase attendance exception, saving locally:', e);
-      saveLocalAttendanceBatch(preparedRecords);
-    }
+    const { error } = await supabase.from('attendance').upsert(
+      preparedRecords.map(r => ({
+        ...(r.id ? { id: r.id } : {}),
+        student_id: r.student_id,
+        group_id: r.group_id,
+        session_date: r.session_date,
+        status: r.status,
+        notes: r.notes || '',
+        association_id: r.association_id || null
+      })),
+      { onConflict: 'student_id,group_id,session_date' }
+    );
+    if (error) throw error;
   } else {
     saveLocalAttendanceBatch(preparedRecords);
   }

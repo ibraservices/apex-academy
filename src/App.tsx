@@ -491,6 +491,7 @@ export default function App() {
             students={students}
             academicLevels={academicLevels}
             associationName={profile?.association?.name}
+            associationId={profile?.association_id || undefined}
           />
         );
       case 'levels':
