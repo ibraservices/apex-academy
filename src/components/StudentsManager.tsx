@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Search, Edit2, Trash2, X, Users, User, Phone, Sparkles, AlertTriangle, Printer, MessageCircle, Wallet, FileText, DollarSign, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Users, User, Phone, Sparkles, AlertTriangle, Printer, MessageCircle, Wallet, FileText, DollarSign, RotateCcw, CheckCircle2, Download } from 'lucide-react';
+import { exportToCsv } from '../lib/exportCsv';
 import { type Student, type Group, type Lesson, type Enrollment, type Invoice, type InvoiceItem, type AcademicLevel, type Teacher } from '../lib/db';
 
 interface StudentsManagerProps {
@@ -638,6 +639,99 @@ export const StudentsManager = ({
   );
   const invoicesRemaining = invoicesSummary.total - invoicesSummary.paid;
 
+  const handleExportStudents = () => {
+    const headers = [
+      'اسم التلميذ',
+      'المستوى',
+      'التخصص',
+      'اسم ولي الأمر',
+      'هاتف ولي الأمر',
+      'عدد الاشتراكات',
+      'حالة الاشتراك',
+      'المبلغ المدفوع',
+      'المبلغ المتبقي'
+    ];
+
+    const rows = filteredStudents.map(student => {
+      const level = academicLevels.find(l => l.id === student.academic_level);
+      const levelName = level?.name || student.academic_level || 'غير محدد';
+      const studentEnrollments = enrollments.filter(e => e.student_id === student.id);
+      const hasActive = studentEnrollments.some(e => getEnrollmentStatus(e.end_date) === 'active');
+      const statusLabel = studentEnrollments.length === 0 ? 'بدون اشتراك' : (hasActive ? 'نشط' : 'منتهي');
+
+      let paidSum = 0;
+      let remainingSum = 0;
+      studentEnrollments.forEach(e => {
+        const price = Number(e.price) || 0;
+        const pStatus = e.payment_status || 'paid';
+        const paid = pStatus === 'unpaid' ? 0 : (e.paid_amount !== undefined ? Number(e.paid_amount) : price);
+        paidSum += paid;
+        remainingSum += Math.max(0, price - paid);
+      });
+
+      return [
+        student.name || '',
+        levelName,
+        student.specialization || 'عام',
+        student.parent_name || '',
+        student.parent_phone || '',
+        studentEnrollments.length,
+        statusLabel,
+        paidSum,
+        remainingSum
+      ];
+    });
+
+    exportToCsv('students', headers, rows);
+  };
+
+  const handleExportPayments = () => {
+    const headers = [
+      'التاريخ',
+      'اسم التلميذ',
+      'المادة',
+      'الفوج',
+      'المبلغ المطلوب',
+      'المبلغ المدفوع',
+      'المتبقي',
+      'حالة الأداء'
+    ];
+
+    const rows = filteredInvoices.map(invoice => {
+      const student = students.find(s => s.id === invoice.student_id);
+      const items = invoiceItems.filter(ii => ii.invoice_id === invoice.id);
+      const lessonNames: string[] = [];
+      const groupNames: string[] = [];
+
+      items.forEach(item => {
+        const enrollment = item.enrollment_id ? enrollments.find(e => e.id === item.enrollment_id) : undefined;
+        const group = enrollment ? groups.find(g => g.id === enrollment.group_id) : undefined;
+        const lesson = enrollment ? lessons.find(l => l.id === (enrollment.lesson_id || group?.lesson_id)) : undefined;
+        if (lesson?.name) lessonNames.push(lesson.name);
+        else if (item.description) lessonNames.push(item.description);
+        if (group?.name) groupNames.push(group.name);
+      });
+
+      const total = Number(invoice.total_amount) || 0;
+      const paid = Number(invoice.paid_amount) || 0;
+      const remaining = total - paid;
+      const statusLabel = invoice.payment_status === 'paid' ? 'مدفوعة' : (invoice.payment_status === 'partial' ? 'جزئي' : 'غير مدفوعة');
+
+      return [
+        invoice.invoice_date || '',
+        student?.name || 'تلميذ محذوف',
+        lessonNames.join(' / '),
+        groupNames.join(' / '),
+        total,
+        paid,
+        remaining,
+        statusLabel
+      ];
+    });
+
+    exportToCsv('payments', headers, rows);
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -655,20 +749,40 @@ export const StudentsManager = ({
           )}
         </div>
         {activeTab === 'students' ? (
-          <button className="btn btn-primary" onClick={handleOpenAddStudentModal}>
-            <Plus size={18} />
-            تسجيل تلميذ جديد
-          </button>
-        ) : (
-          invoiceStudentFilter !== 'all' && filteredInvoices.length > 0 && (
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
-              className="btn btn-primary"
-              onClick={() => handleOpenCollectiveReceipt(invoiceStudentFilter, filteredInvoices)}
+              className="btn btn-outline no-print"
+              onClick={handleExportStudents}
+              disabled={filteredStudents.length === 0}
             >
-              <Printer size={18} />
-              طباعة وصل مجمّع للتلميذ
+              <Download size={18} />
+              تصدير Excel
             </button>
-          )
+            <button className="btn btn-primary no-print" onClick={handleOpenAddStudentModal}>
+              <Plus size={18} />
+              تسجيل تلميذ جديد
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-outline no-print"
+              onClick={handleExportPayments}
+              disabled={filteredInvoices.length === 0}
+            >
+              <Download size={18} />
+              تصدير الأداءات
+            </button>
+            {invoiceStudentFilter !== 'all' && filteredInvoices.length > 0 && (
+              <button
+                className="btn btn-primary no-print"
+                onClick={() => handleOpenCollectiveReceipt(invoiceStudentFilter, filteredInvoices)}
+              >
+                <Printer size={18} />
+                طباعة وصل مجمّع للتلميذ
+              </button>
+            )}
+          </div>
         )}
       </div>
 

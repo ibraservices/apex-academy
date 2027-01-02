@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Edit2, Trash2, X, Printer, CreditCard, FileText } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Printer, CreditCard, FileText, Download } from 'lucide-react';
 import { type Expense, type Teacher, type Group, type Enrollment, type Student, type Lesson, calculateTeacherSalary } from '../lib/db';
+import { exportToCsv } from '../lib/exportCsv';
 
 interface ExpensesManagerProps {
   expenses: Expense[];
@@ -56,6 +57,18 @@ export const ExpensesManager = ({
     const matchesCategory = categoryFilter === 'all' || exp.category === categoryFilter;
     return matchesSearch && matchesCategory;
   });
+
+  const handleExportExpenses = () => {
+    const headers = ['التاريخ', 'العنوان', 'الفئة', 'المبلغ', 'الوصف'];
+    const rows = filteredExpenses.map(exp => [
+      exp.date || '',
+      exp.title || '',
+      getCategoryLabel(exp.category),
+      Number(exp.amount) || 0,
+      exp.description || ''
+    ]);
+    exportToCsv('expenses', headers, rows);
+  };
 
   const handleOpenAddModal = () => {
     setCurrentExpense({
@@ -220,6 +233,16 @@ export const ExpensesManager = ({
                 <option value="other">أخرى</option>
               </select>
             </div>
+
+            <button
+              className="btn btn-outline no-print"
+              style={{ alignSelf: 'flex-end', height: '45px' }}
+              onClick={handleExportExpenses}
+              disabled={filteredExpenses.length === 0}
+            >
+              <Download size={18} />
+              تصدير المصاريف
+            </button>
 
             <button 
               className="btn btn-primary" 
