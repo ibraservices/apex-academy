@@ -15,8 +15,8 @@ export const LessonsManager = ({ lessons, onSave, onDelete }: LessonsManagerProp
 
   // تصفية الدروس بناءً على البحث
   const filteredLessons = lessons.filter(lesson =>
-    lesson.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (lesson.description && lesson.description.toLowerCase().includes(searchTerm.toLowerCase()))
+    (lesson.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+    (lesson.description || '').toLowerCase().includes((searchTerm || '').toLowerCase())
   );
 
   const handleOpenAddModal = () => {

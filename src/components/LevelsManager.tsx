@@ -18,8 +18,8 @@ export const LevelsManager = ({ levels, onSave, onDelete }: LevelsManagerProps) 
 
   // تصفية المستويات بناءً على البحث والتبويب المحدد
   const filteredLevels = levels.filter(level => {
-    const matchesSearch = level.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      level.specializations.some(s => s.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesSearch = (level.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+      (level.specializations || []).some(s => (s || '').toLowerCase().includes((searchTerm || '').toLowerCase()));
     
     const matchesStage = selectedStageTab === 'all' || level.stage === selectedStageTab;
     

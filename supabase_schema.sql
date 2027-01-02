@@ -176,6 +176,22 @@ RETURNS TEXT AS $$
   SELECT role FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql SECURITY DEFINER;
 
+-- دالة التحقق من فعالية اشتراك الجمعية على مستوى قاعدة البيانات (تمنع تجاوز الواجهة)
+CREATE OR REPLACE FUNCTION public.is_association_active()
+RETURNS BOOLEAN AS $$
+  SELECT CASE
+    WHEN public.get_user_role() = 'super_admin' THEN TRUE
+    WHEN public.get_user_role() = 'association_admin' THEN EXISTS (
+      SELECT 1
+      FROM public.associations a
+      WHERE a.id = public.get_user_association_id()
+        AND a.status = 'active'
+        AND (a.trial_ends_at IS NULL OR a.trial_ends_at > NOW())
+    )
+    ELSE FALSE
+  END;
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
+
 -- سياسات جدول الجمعيات (associations)
 CREATE POLICY "super_admin_all_associations" ON public.associations 
   FOR ALL USING (public.get_user_role() = 'super_admin');
@@ -193,60 +209,60 @@ CREATE POLICY "users_select_own_profile" ON public.profiles
 CREATE POLICY "users_update_own_profile" ON public.profiles
   FOR UPDATE USING (id = auth.uid()) WITH CHECK (id = auth.uid());
 
--- سياسات الجداول التشغيلية (معزولة لكل جمعية ومفتوحة للمطور)
+-- سياسات الجداول التشغيلية (معزولة لكل جمعية، مفتوحة للمطور، ومقفلة تلقائياً عند التعليق أو انتهاء الاشتراك)
 -- المستويات الدراسية والتخصصات
 CREATE POLICY "academic_levels_super_admin" ON public.academic_levels FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "academic_levels_association_admin" ON public.academic_levels FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- الدروس
 CREATE POLICY "lessons_super_admin" ON public.lessons FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "lessons_association_admin" ON public.lessons FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- المدرسين
 CREATE POLICY "teachers_super_admin" ON public.teachers FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "teachers_association_admin" ON public.teachers FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- المجموعات
 CREATE POLICY "groups_super_admin" ON public.groups FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "groups_association_admin" ON public.groups FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- الطلاب
 CREATE POLICY "students_super_admin" ON public.students FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "students_association_admin" ON public.students FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- التسجيلات
 CREATE POLICY "enrollments_super_admin" ON public.enrollments FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "enrollments_association_admin" ON public.enrollments FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- النفقات
 CREATE POLICY "expenses_super_admin" ON public.expenses FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "expenses_association_admin" ON public.expenses FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- الفواتير
 CREATE POLICY "invoices_super_admin" ON public.invoices FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "invoices_association_admin" ON public.invoices FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- بنود الفواتير
 CREATE POLICY "invoice_items_super_admin" ON public.invoice_items FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "invoice_items_association_admin" ON public.invoice_items FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 
 -- ==========================================================
@@ -573,8 +589,8 @@ ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "attendance_super_admin" ON public.attendance FOR ALL USING (public.get_user_role() = 'super_admin');
 CREATE POLICY "attendance_association_admin" ON public.attendance FOR ALL 
-  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id())
-  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id());
+  USING (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active())
+  WITH CHECK (public.get_user_role() = 'association_admin' AND association_id = public.get_user_association_id() AND public.is_association_active());
 
 -- ==========================================================
 -- 11. فهارس تسريع الاستعلامات (Performance Indexes)

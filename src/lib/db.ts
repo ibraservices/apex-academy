@@ -417,7 +417,14 @@ export async function deleteAssociation(id: string): Promise<void> {
 
 export async function getCurrentProfile(): Promise<Profile | null> {
   if (isSupabaseConfigured && supabase) {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError) {
+      const isMissingSession =
+        userError.name === 'AuthSessionMissingError' ||
+        (userError.message || '').toLowerCase().includes('session missing');
+      if (isMissingSession) return null;
+      throw userError;
+    }
     if (!user) return null;
     const { data, error } = await supabase.from('profiles').select('*, association:associations(name, status, trial_ends_at)').eq('id', user.id).maybeSingle();
     if (error) throw error;

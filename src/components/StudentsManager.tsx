@@ -153,9 +153,9 @@ export const StudentsManager = ({
   // تصفية التلاميذ وترتيبهم (الأحدث أولاً لسهولة الوصول)
   const filteredStudents = students
     .filter(student => {
-      const matchesSearch = student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            student.parent_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            student.parent_phone.includes(searchTerm);
+      const matchesSearch = (student.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+                            (student.parent_name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+                            (student.parent_phone || '').includes(searchTerm || '');
       const matchesLevel = levelFilter === 'all' || student.academic_level === levelFilter;
 
       // تصفية حسب التسجيل في درس معين
@@ -617,9 +617,9 @@ export const StudentsManager = ({
 
   const filteredInvoices = invoices.filter(invoice => {
     const student = students.find(s => s.id === invoice.student_id);
-    const studentName = student ? student.name.toLowerCase() : '';
-    const matchesSearch = studentName.includes(invoiceSearchTerm.toLowerCase()) ||
-                          invoice.id.toLowerCase().includes(invoiceSearchTerm.toLowerCase());
+    const studentName = (student?.name || '').toLowerCase();
+    const matchesSearch = studentName.includes((invoiceSearchTerm || '').toLowerCase()) ||
+                          (invoice.id || '').toLowerCase().includes((invoiceSearchTerm || '').toLowerCase());
 
     const matchesStatus = invoiceStatusFilter === 'all' || invoice.payment_status === invoiceStatusFilter;
     const matchesStudent = invoiceStudentFilter === 'all' || invoice.student_id === invoiceStudentFilter;

@@ -59,8 +59,8 @@ export const TeachersManager = ({
 
   // تصفية الأساتذة
   const filteredTeachers = teachers.filter(teacher => {
-    const matchesSearch = teacher.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (teacher.phone && teacher.phone.includes(searchTerm));
+    const matchesSearch = (teacher.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) || 
+                          (teacher.phone || '').includes(searchTerm || '');
     const matchesGender = genderFilter === 'all' || teacher.gender === genderFilter;
     const matchesSalaryType = salaryTypeFilter === 'all' || teacher.salary_type === salaryTypeFilter;
 

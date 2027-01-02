@@ -4,10 +4,11 @@ import { supabase, isSupabaseConfigured, mockLogin, type Profile } from '../lib/
 
 interface AuthManagerProps {
   onLoginSuccess: (profile: Profile) => void;
+  onSuspended?: () => void;
   onBackToHome?: () => void;
 }
 
-export function AuthManager({ onLoginSuccess, onBackToHome }: AuthManagerProps) {
+export function AuthManager({ onLoginSuccess, onSuspended, onBackToHome }: AuthManagerProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,6 +56,10 @@ export function AuthManager({ onLoginSuccess, onBackToHome }: AuthManagerProps) 
 
           if (profile.role === 'association_admin' && profile.association && profile.association.status === 'suspended') {
             await supabase.auth.signOut();
+            if (onSuspended) {
+              onSuspended();
+              return;
+            }
             throw new Error('حساب الجمعية معطل حالياً. يرجى مراجعة المطور.');
           }
 
@@ -67,6 +72,10 @@ export function AuthManager({ onLoginSuccess, onBackToHome }: AuthManagerProps) 
       }
     } catch (err: any) {
       console.error('Auth error:', err);
+      if (typeof err?.message === 'string' && err.message.includes('حساب الجمعية معطل') && onSuspended) {
+        onSuspended();
+        return;
+      }
       setErrorMessage(err.message || 'حدث خطأ غير متوقع أثناء تسجيل الدخول.');
     } finally {
       setLoading(false);

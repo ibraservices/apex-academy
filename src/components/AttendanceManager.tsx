@@ -299,8 +299,8 @@ export const AttendanceManager = ({
   // تصفية التلاميذ حسب البحث والحالة
   const filteredStudents = useMemo(() => {
     return groupStudents.filter(st => {
-      const matchesSearch = st.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            (st.parent_phone && st.parent_phone.includes(searchTerm));
+      const matchesSearch = (st.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+                            (st.parent_phone || '').includes(searchTerm || '');
       const stStatus = attendanceData[st.id]?.status || 'present';
       const matchesStatus = statusFilter === 'all' || stStatus === statusFilter;
       return matchesSearch && matchesStatus;

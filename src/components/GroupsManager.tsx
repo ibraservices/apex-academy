@@ -49,8 +49,8 @@ export const GroupsManager = ({
 
   // تصفية الأفواج
   const filteredGroups = groups.filter(group => {
-    const matchesSearch = group.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (group.schedule && group.schedule.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesSearch = (group.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+                          (group.schedule || '').toLowerCase().includes((searchTerm || '').toLowerCase());
     const matchesLesson = lessonFilter === 'all' || group.lesson_id === lessonFilter;
     const matchesTeacher = teacherFilter === 'all' || group.teacher_id === teacherFilter;
     const matchesLevel = levelFilter === 'all' || group.level_id === levelFilter;
@@ -349,7 +349,7 @@ export const GroupsManager = ({
                       className="btn-icon-only" 
                       title="طباعة ورقة الحضور والغياب" 
                       onClick={() => {
-                        const daysInWeek = allDays.filter(day => group.schedule.includes(day)).length;
+                        const daysInWeek = allDays.filter(day => (group.schedule || '').includes(day)).length;
                         setSessionPrintCount((daysInWeek || 2) * 4);
                         setPrintGroupId(group.id);
                       }}

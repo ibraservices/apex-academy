@@ -51,8 +51,8 @@ export const ExpensesManager = ({
 
   // تصفية النفقات العامة لجدول المصاريف
   const filteredExpenses = expenses.filter(exp => {
-    const matchesSearch = exp.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (exp.description && exp.description.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesSearch = (exp.title || '').toLowerCase().includes((searchTerm || '').toLowerCase()) || 
+                          (exp.description || '').toLowerCase().includes((searchTerm || '').toLowerCase());
     const matchesCategory = categoryFilter === 'all' || exp.category === categoryFilter;
     return matchesSearch && matchesCategory;
   });

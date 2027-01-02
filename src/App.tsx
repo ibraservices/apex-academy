@@ -10,7 +10,8 @@ import {
   RefreshCw,
   Wallet,
   LogOut,
-  Sliders
+  Sliders,
+  ShieldAlert
 } from 'lucide-react';
 import { 
   type Lesson, 
@@ -71,6 +72,8 @@ import { AttendanceManager } from './components/AttendanceManager';
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSuspended, setIsSuspended] = useState<boolean>(false);
   const [view, setView] = useState<string>('dashboard');
   const [loading, setLoading] = useState<boolean>(false);
   const [showLogin, setShowLogin] = useState<boolean>(false);
@@ -119,18 +122,51 @@ export default function App() {
     }
   };
 
+  const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const timeoutErr = new Error('AUTH_TIMEOUT');
+        timeoutErr.name = 'AuthTimeoutError';
+        reject(timeoutErr);
+      }, timeoutMs);
+
+      promise
+        .then((value) => {
+          clearTimeout(timer);
+          resolve(value);
+        })
+        .catch((err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+    });
+  };
+
+  const isAssociationExpired = (userProfile: Profile | null): boolean => {
+    if (!userProfile || !userProfile.association?.trial_ends_at) return false;
+    return new Date(userProfile.association.trial_ends_at).getTime() < Date.now();
+  };
+
   const checkAuth = async () => {
     try {
       setAuthLoading(true);
-      const userProfile = await getCurrentProfile();
+      setAuthError(null);
+      const userProfile = await withTimeout(getCurrentProfile(), 10000);
+      setIsSuspended(false);
       setProfile(userProfile);
-      if (userProfile && userProfile.role === 'association_admin') {
+      if (userProfile && userProfile.role === 'association_admin' && !isAssociationExpired(userProfile)) {
         await loadAllData();
       }
     } catch (err: any) {
       console.error('فحص الجلسة فشل:', err);
-      alert(err.message || 'حدث خطأ أثناء التحقق من الجلسة.');
-      setProfile(null);
+      // حساب الجمعية المعلّق حالة صلاحية وليست خطأ شبكة — عرض شاشة مخصصة بدون alert()
+      if (typeof err?.message === 'string' && err.message.includes('حساب الجمعية معطل')) {
+        setProfile(null);
+        setAuthError(null);
+        setIsSuspended(true);
+      } else {
+        setAuthError('تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -523,7 +559,7 @@ export default function App() {
   // شاشة الانتظار للتحقق من الجلسة
   if (authLoading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: '16px', backgroundColor: '#f4f8f7' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: '16px', backgroundColor: '#f4f8f7', direction: 'rtl', fontFamily: 'Cairo, sans-serif' }}>
         <RefreshCw size={50} className="spin-animation" style={{ color: '#0d9488', animation: 'spin 1.2s linear infinite' }} />
         <p style={{ fontWeight: 'bold', color: '#64748b', fontFamily: 'Cairo, sans-serif' }}>جاري التحقق من الصلاحيات والاتصال الآمن...</p>
         <style>{`
@@ -536,18 +572,70 @@ export default function App() {
     );
   }
 
-  const isTrialExpired = (): boolean => {
-    if (!profile || !profile.association?.trial_ends_at) return false;
-    const expiry = new Date(profile.association.trial_ends_at);
-    return expiry.getTime() < new Date().getTime();
-  };
+  // شاشة خطأ الاتصال بالخادم مع زر إعادة المحاولة (لا تحوّل المستخدم زيفاً لشاشة الدخول)
+  if (authError) {
+    return (
+      <div style={styles.expiredContainer}>
+        <div style={styles.expiredCard}>
+          <div style={styles.expiredIconWrapper}>
+            <RefreshCw size={32} style={{ color: '#dc2626' }} />
+          </div>
+          <h1 style={styles.expiredTitle}>تعذر الاتصال بالخادم</h1>
+          <p style={styles.expiredText}>{authError}</p>
+          <button onClick={checkAuth} className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px' }}>
+            <RefreshCw size={16} />
+            <span>إعادة المحاولة</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // شاشة الحساب المعلّق (نفس نمط شاشة انتهاء الفترة التجريبية)
+  if (isSuspended) {
+    return (
+      <div style={styles.expiredContainer}>
+        <div style={styles.expiredCard}>
+          <div style={styles.expiredIconWrapper}>
+            <ShieldAlert size={36} style={{ color: '#dc2626' }} />
+          </div>
+          <h1 style={styles.expiredTitle}>حساب المركز معطل حالياً</h1>
+          <p style={styles.expiredText}>
+            تم تعليق هذا الحساب مؤقتاً. يرجى التواصل مع إدارة المنصة لإعادة التفعيل.
+          </p>
+          <button
+            onClick={() => {
+              setIsSuspended(false);
+              setAuthError(null);
+              setShowLogin(true);
+            }}
+            className="btn btn-primary"
+            style={{ width: '100%', justifyContent: 'center', padding: '12px' }}
+          >
+            <span>العودة لتسجيل الدخول</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isTrialExpired = (): boolean => isAssociationExpired(profile);
 
   // إذا لم يسجل المستخدم دخوله، أظهر الصفحة التعريفية أو بوابة الدخول الموحدة
   if (!profile) {
     if (showLogin) {
       return (
         <AuthManager 
-          onLoginSuccess={(p) => setProfile(p)} 
+          onLoginSuccess={(p) => {
+            setIsSuspended(false);
+            setProfile(p);
+          }}
+          onSuspended={() => {
+            setProfile(null);
+            setAuthError(null);
+            setAuthLoading(false);
+            setIsSuspended(true);
+          }}
           onBackToHome={() => setShowLogin(false)} 
         />
       );
